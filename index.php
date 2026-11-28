@@ -2064,7 +2064,7 @@ const SERVER = {
     <?php endif; ?>
     <?php if ($perms['menu.cash_in_hand'] ?? true): ?>
     <a class="nav-item" data-page="cash-in-hand" onclick="showPage('cash-in-hand',this)">
-      <i class="fas fa-hand-holding-dollar"></i><span>Cash in Hand</span>
+      <i class="fas fa-hand-holding-dollar"></i><span>Cash Book</span>
     </a>
     <?php endif; ?>
     <?php if ($perms['menu.tax'] ?? true): ?>
@@ -3650,7 +3650,7 @@ const SERVER = {
             <div class="pne-card-head"><span class="pne-num"><i class="fas fa-file-invoice"></i></span> Purchase Information</div>
             <div class="pne-grid4">
               <div class="field"><label>Purchase No. *</label><input id="pn-no" placeholder="Auto-generated"></div>
-              <div class="field"><label>Purchase Date *</label><input type="date" id="pn-date"></div>
+              <div class="field"><label>Purchase Date *</label><input type="date" id="pn-date" onchange="pneOnPurchaseDateChange()"></div>
               <div class="field"><label>Supplier Type *</label>
                 <input id="pn-suppliertype" list="supplier-type-options" placeholder="Type or pick a supplier type…" onchange="onSupplierTypeChange()" oninput="onSupplierTypeChange()">
                 <datalist id="supplier-type-options"></datalist>
@@ -3900,7 +3900,7 @@ const SERVER = {
 
               <div id="pn-paidfields-wrap">
                 <div class="field"><label>Payment Mode</label>
-                  <select id="pn-paymode" onchange="togglePNESplitPayment();checkCihRestrictionBanner('pn-paymode', 'pn-cih-banner')"><option>Cash</option><option>Bank Transfer</option><option>UPI</option><option>Cheque</option><option value="Cash in Hand">Cash in Hand</option><option value="Split Payment">Split Payment</option></select>
+                  <select id="pn-paymode" onchange="togglePNESplitPayment();checkCihRestrictionBanner('pn-paymode', 'pn-cih-banner')"><option>Cash</option><option>Bank Transfer</option><option>UPI</option><option>Cheque</option><option value="Cash in Hand">Cash Book</option><option value="Split Payment">Split Payment</option></select>
                   <div id="pn-cih-banner" style="display:none;font-size:11.5px;font-weight:600;color:#E65100;background:#FFF3E0;border:1px solid #FFCC80;border-radius:8px;padding:8px 12px;margin-top:8px"></div>
                 </div>
                 <div id="pne-split-panel" style="display:none">
@@ -3916,7 +3916,7 @@ const SERVER = {
                   </div>
                 </div>
                 <div class="field"><label>Transaction No.</label><input id="pn-transactionno" placeholder="—"></div>
-                <div class="field"><label>Payment Date</label><input type="date" id="pn-paydate"></div>
+                <div class="field"><label>Payment Date</label><input type="date" id="pn-paydate" onchange="pneOnPayDateChange()"></div>
               </div>
             </div>
           </div>
@@ -6100,7 +6100,7 @@ const SERVER = {
           </div>
           <div class="field"><label>Payment For *</label><input id="mp-paymentfor" placeholder="e.g. Transport Charges - May 2024"></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div class="field"><label>Payment Mode *</label><select id="mp-mode"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>NEFT</option><option>RTGS</option><option>Cheque</option><option value="Cash in Hand">Cash in Hand</option></select></div>
+            <div class="field"><label>Payment Mode *</label><select id="mp-mode"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>NEFT</option><option>RTGS</option><option>Cheque</option><option value="Cash in Hand">Cash Book</option></select></div>
             <div class="field"><label>Amount (₹) *</label><input type="number" id="mp-amount" min="0" step="0.01"></div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -6126,8 +6126,8 @@ const SERVER = {
               <i class="fas fa-hand-holding-dollar" style="color:#fff;font-size:19px"></i>
             </div>
             <div>
-              <div style="color:#fff;font-size:16px;font-weight:700">Add Funds</div>
-              <div style="color:rgba(255,255,255,.8);font-size:12px">Cash in Hand — top up the shared fund</div>
+              <div style="color:#fff;font-size:16px;font-weight:700">Add Cash</div>
+              <div style="color:rgba(255,255,255,.8);font-size:12px">Cash Book — add cash to the shared fund</div>
             </div>
           </div>
         </div>
@@ -6170,24 +6170,47 @@ const SERVER = {
           </div>
         </div>
         <div class="modal-body" style="padding:22px 24px">
-          <div class="field">
-            <label><i class="fas fa-calendar-days" style="font-size:11px;color:var(--muted)"></i> Carry forward from</label>
+          <div id="cf-none" style="display:none;font-size:13px;color:var(--text);background:var(--bg);border:1px dashed var(--border);border-radius:10px;padding:16px 14px;text-align:center"></div>
+          <div class="field" id="cf-field">
+            <label><i class="fas fa-calendar-days" style="font-size:11px;color:var(--muted)"></i> Carry forward from <span style="font-weight:400;color:var(--muted)">(earlier sessions only)</span></label>
             <select id="cf-source-session" onchange="onCarryForwardSourceChange()">
               <option value="">— Select a session —</option>
             </select>
           </div>
+          <div id="cf-reasons" style="display:none;font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.6"></div>
           <div id="cf-preview" style="display:none;background:var(--bg);border-radius:10px;padding:14px 16px;margin-top:14px;text-align:center">
             <div style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Closing Balance</div>
             <div style="font-size:24px;font-weight:800;margin-top:4px" id="cf-preview-amount">₹0.00</div>
             <div style="font-size:11px;color:var(--muted);margin-top:4px" id="cf-preview-date"></div>
           </div>
           <div id="cf-target-note" style="font-size:11.5px;color:var(--muted);margin-top:14px;padding:10px 12px;background:#FFF4E0;border:1px solid #FFD9A0;border-radius:8px">
-            <i class="fas fa-circle-info" style="color:#9A6700"></i> This will be recorded as a real ledger entry dated at the start of your currently active session (<strong id="cf-target-name">—</strong>), not just a display change.
+            <i class="fas fa-circle-info" style="color:#9A6700"></i> The balance leaves the earlier session (it will show ₹0 there) and arrives in <strong id="cf-target-name">—</strong> on its first day, as two linked Cash Book entries. The owner can undo it later.
           </div>
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="closeModal('modal-carryforward')">Cancel</button>
           <button class="btn btn-primary" id="cf-confirm-btn" onclick="confirmCarryForward()" style="background:#1565C0;border-color:#1565C0" disabled><i class="fas fa-check"></i> Confirm Transfer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─────────── UNDO CARRY FORWARD (owner only) ─────────── -->
+    <div class="modal-overlay" id="modal-cf-undo">
+      <div class="modal" style="max-width:460px;overflow:hidden">
+        <div style="background:linear-gradient(135deg,#E65100,#BF360C);padding:20px 24px;position:relative">
+          <button class="modal-close" onclick="closeModal('modal-cf-undo')" style="position:absolute;top:14px;right:16px;z-index:2;background:rgba(255,255,255,.18);color:#fff"><i class="fas fa-times"></i></button>
+          <div style="color:#fff;font-size:16px;font-weight:700"><i class="fas fa-rotate-left"></i> Undo Carry Forward</div>
+          <div style="color:rgba(255,255,255,.85);font-size:12px;margin-top:2px">Both entries are reversed; nothing is deleted from the book</div>
+        </div>
+        <div class="modal-body" style="padding:20px 24px">
+          <input type="hidden" id="cf-undo-id">
+          <div id="cf-undo-summary" style="font-size:12.5px;color:var(--text);background:var(--bg);border-radius:10px;padding:12px 14px;margin-bottom:14px"></div>
+          <div id="cf-undo-warn" style="display:none;font-size:12px;font-weight:600;color:#7B3F00;background:#FFF3E0;border:1px solid #FFCC80;border-radius:8px;padding:10px 12px;margin-bottom:14px"></div>
+          <div class="field" style="margin-bottom:0"><label>Reason for undoing *</label><input id="cf-undo-reason" maxlength="200" placeholder="e.g. Forwarded by mistake / wrong session"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal('modal-cf-undo')">Cancel</button>
+          <button class="btn btn-primary" id="cf-undo-btn" onclick="confirmUndoCarryForward()" style="background:#E65100;border-color:#E65100"><i class="fas fa-rotate-left"></i> Undo Carry Forward</button>
         </div>
       </div>
     </div>
@@ -7682,7 +7705,7 @@ View Invoice: {{6}}</pre></details>
           <?php else: ?>
           <div class="settings-block">
             <div style="display:flex;align-items:center;gap:8px;padding:9px 13px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--muted)">
-              <i class="fas fa-lock" style="color:#9A6700"></i> Only the owner can view and change the Cash in Hand balance-lock setting — ask them, or have them grant you this permission in Team Permissions.
+              <i class="fas fa-lock" style="color:#9A6700"></i> Only the owner can view and change the Cash Book balance-lock setting — ask them, or have them grant you this permission in Team Permissions.
             </div>
           </div>
           <?php endif; ?>
@@ -8226,11 +8249,11 @@ View Invoice: {{6}}</pre></details>
       </div>
     </div>
 
-    <!-- ─────────── CASH IN HAND ─────────── -->
+    <!-- ─────────── CASH BOOK ─────────── -->
     <div id="page-cash-in-hand" class="page">
       <div class="page-toolbar">
         <div class="toolbar-left">
-          <span style="font-size:13px;color:var(--muted)">A shared cash fund managers draw from for on-the-spot purchases &amp; expenses.</span>
+          <span style="font-size:13px;color:var(--muted)">Cash Book — the shared cash fund managers draw from for on-the-spot purchases &amp; expenses.</span>
         </div>
         <div class="toolbar-right">
           <button class="btn btn-outline" id="cih-carryforward-btn" onclick="openCarryForwardModal()" style="display:none">
@@ -8240,7 +8263,7 @@ View Invoice: {{6}}</pre></details>
             <i class="fas fa-wrench"></i> Add Correction
           </button>
           <button class="btn btn-primary" id="cih-addfunds-btn" onclick="openAddFundsModal()" style="display:none">
-            <i class="fas fa-plus"></i> Add Funds
+            <i class="fas fa-plus"></i> Add Cash
           </button>
         </div>
       </div>
@@ -8252,7 +8275,7 @@ View Invoice: {{6}}</pre></details>
         <div id="cih-negative-flag" style="display:none;margin-top:8px;font-size:12.5px;font-weight:700;color:#E53935;background:#FFEBEE;border:1px solid #FFCDD2;border-radius:8px;padding:8px 14px;display:inline-block">
           <i class="fas fa-triangle-exclamation"></i> Balance is negative — more has been spent than was funded. Add funds to settle this.
         </div>
-        <div id="cih-carried-banner" style="display:none;margin-top:8px;font-size:12.5px;font-weight:600;color:#E65100;background:#FFF3E0;border:1px solid #FFCC80;border-radius:8px;padding:8px 14px"></div>
+        <div id="cih-carried-banner" style="display:none;margin-top:10px;font-size:12.5px;font-weight:600;color:#7B3F00;background:#FFF3E0;border:1px solid #FFCC80;border-radius:8px;padding:10px 14px;text-align:left"></div>
       </div>
 
       <!-- Period filter — also filters the ledger table below now -->
@@ -8268,30 +8291,42 @@ View Invoice: {{6}}</pre></details>
         </div>
       </div>
 
-      <!-- Total In / Total Out / Remaining Balance (for the selected period) -->
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:18px">
+      <!-- Session summary: Opening + Receipts - Payments - Carried forward = Closing -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:18px" id="cih-summary-strip">
+        <div class="pne-card" style="padding:16px">
+          <span class="sa-chip-icon" style="background:#EDE7F6;color:#5E35B1;width:34px;height:34px"><i class="fas fa-flag-checkered"></i></span>
+          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">OPENING (brought forward)</div>
+          <div style="font-size:18px;font-weight:800;color:#5E35B1" id="cih-sum-opening">₹0</div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:2px" id="cih-sum-opening-sub"></div>
+        </div>
         <div class="pne-card" style="padding:16px">
           <span class="sa-chip-icon" style="background:#E0F2F1;color:#00897B;width:34px;height:34px"><i class="fas fa-arrow-down"></i></span>
-          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">TOTAL IN (this period)</div>
-          <div style="font-size:18px;font-weight:800;color:#00897B" id="cih-total-in">₹0</div>
+          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">RECEIPTS (cash added)</div>
+          <div style="font-size:18px;font-weight:800;color:#00897B" id="cih-sum-receipts">₹0</div>
         </div>
         <div class="pne-card" style="padding:16px">
           <span class="sa-chip-icon" style="background:#FFEBEE;color:#E53935;width:34px;height:34px"><i class="fas fa-arrow-up"></i></span>
-          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">TOTAL OUT (this period)</div>
-          <div style="font-size:18px;font-weight:800;color:#E53935" id="cih-total-out">₹0</div>
+          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">PAYMENTS (spent)</div>
+          <div style="font-size:18px;font-weight:800;color:#E53935" id="cih-sum-payments">₹0</div>
+        </div>
+        <div class="pne-card" style="padding:16px">
+          <span class="sa-chip-icon" style="background:#FFF3E0;color:#E65100;width:34px;height:34px"><i class="fas fa-right-left"></i></span>
+          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">CARRIED FORWARD</div>
+          <div style="font-size:18px;font-weight:800;color:#E65100" id="cih-sum-carried">₹0</div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:2px">Moved to next session</div>
         </div>
         <div class="pne-card" style="padding:16px">
           <span class="sa-chip-icon" style="background:#E3F2FD;color:#1565C0;width:34px;height:34px"><i class="fas fa-scale-balanced"></i></span>
-          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">REMAINING BALANCE (this period)</div>
-          <div style="font-size:18px;font-weight:800" id="cih-remaining-balance">₹0</div>
+          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">CLOSING BALANCE</div>
+          <div style="font-size:18px;font-weight:800" id="cih-sum-closing">₹0</div>
         </div>
       </div>
 
       <!-- Spend breakdown chart -->
       <div class="pne-card" style="margin-bottom:18px" id="cih-chart-card">
-        <div style="font-size:13px;font-weight:700;margin-bottom:10px">Where Cash in Hand Was Used</div>
+        <div style="font-size:13px;font-weight:700;margin-bottom:10px">Where Cash Book Money Was Used</div>
         <div style="height:240px;position:relative"><canvas id="cih-breakdown-chart"></canvas></div>
-        <div id="cih-chart-empty" style="display:none;text-align:center;color:var(--muted);font-size:12.5px;padding:30px 0">No Cash in Hand spend in this period</div>
+        <div id="cih-chart-empty" style="display:none;text-align:center;color:var(--muted);font-size:12.5px;padding:30px 0">No Cash Book spend in this period</div>
       </div>
 
       <!-- Ledger -->
@@ -8301,7 +8336,7 @@ View Invoice: {{6}}</pre></details>
           <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);cursor:pointer;user-select:none">
             <input type="checkbox" id="cih-show-expenses" onchange="loadCihLedger(0)" style="cursor:pointer">
             Show expense entries
-            <i class="fas fa-circle-info" title="Expenses paid via Cash in Hand still reduce the balance either way — this only shows/hides them as their own row here, since they're already listed in the Expense table." style="color:var(--muted);cursor:help"></i>
+            <i class="fas fa-circle-info" title="Expenses paid via Cash Book still reduce the balance either way — this only shows/hides them as their own row here, since they're already listed in the Expense table." style="color:var(--muted);cursor:help"></i>
           </label>
         </div>
         <table class="data-table"><thead><tr>
@@ -9347,7 +9382,7 @@ View Invoice: {{6}}</pre></details>
         <div class="field" style="margin:0"><label>Payment Method</label>
           <select id="exp-method" style="width:100%" onchange="checkCihRestrictionBanner('exp-method', 'exp-cih-banner')">
             <option>UPI</option><option>Bank Transfer</option><option>Cash</option>
-            <option>Credit Card</option><option>Cheque</option><option value="Cash in Hand">Cash in Hand</option>
+            <option>Credit Card</option><option>Cheque</option><option value="Cash in Hand">Cash Book</option>
           </select>
         </div>
       </div>
@@ -9394,7 +9429,7 @@ View Invoice: {{6}}</pre></details>
         <div class="field" style="margin:0"><label>Payment Method</label>
           <select id="credit-method" style="width:100%">
             <option>Cash</option><option>UPI</option><option>Bank Transfer</option>
-            <option>Credit Card</option><option>Cheque</option><option value="Cash in Hand">Cash in Hand</option>
+            <option>Credit Card</option><option>Cheque</option><option value="Cash in Hand">Cash Book</option>
           </select>
         </div>
       </div>
@@ -9543,6 +9578,10 @@ View Invoice: {{6}}</pre></details>
 <script>
 
 // ── API helper ──────────────────────────────────────────────────
+// Cash Book: the stored payment-method value stays "Cash in Hand" (so old data,
+// permissions and reports keep working); only the label people read changes.
+function pmLabel(v) { return v === 'Cash in Hand' ? 'Cash Book' : v; }
+
 async function api(endpoint, method, body) {
   method = method || 'GET';
   const opts = { method, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } };
@@ -9581,7 +9620,11 @@ async function api(endpoint, method, body) {
     throw new Error('Server returned non-JSON response. Check PHP error logs.');
   }
   if (res.status === 401) { window.location.href = '/auth/login.php'; throw new Error('Not authenticated'); }
-  if (!res.ok) throw new Error(data.error || 'API error ' + res.status);
+  if (!res.ok) {
+    const err = new Error(data.error || 'API error ' + res.status);
+    err.status = res.status; err.data = data; // lets a screen read extras such as needs_confirm
+    throw err;
+  }
   return data;
 }
 
@@ -10219,7 +10262,7 @@ const breadcrumbs = {
   reports:'Reports', templates:'PDF Templates', whatsapp:'WhatsApp Setup',
   'email-setup':'Email Setup', settings:'Settings',
   msglog:'Message Log', aging:'Aging Report', expenses:'Expense Tracker',
-  'cash-in-hand':'Cash in Hand',
+  'cash-in-hand':'Cash Book',
   tax:'Tax Summary', reminders:'Payment Reminders', portal:'Client Portal',
   activity:'Activity Log', profile:'My Profile', team:'Team',
   'proforma-list':'Proforma Invoices', 'proforma-new':'New Offer Price',
@@ -20536,7 +20579,7 @@ async function viewSaleDetails(id) {
             <div style="width:30px;height:30px;border-radius:8px;background:var(--teal-bg);color:var(--teal);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:11px;font-weight:700">#${paymentHistory.length - i}</div>
             <div style="flex:1;min-width:0">
               <div style="font-size:12.5px;font-weight:600">${dateStr}${timeStr ? ' · ' + timeStr : ''}</div>
-              <div style="font-size:11px;color:var(--muted)">${escHtml(h.method||'—')}${h.transaction_id ? ' · Ref: ' + escHtml(h.transaction_id) : ''}${h.notes ? ' · ' + escHtml(h.notes) : ''}</div>
+              <div style="font-size:11px;color:var(--muted)">${escHtml(pmLabel(h.method||'—'))}${h.transaction_id ? ' · Ref: ' + escHtml(h.transaction_id) : ''}${h.notes ? ' · ' + escHtml(h.notes) : ''}</div>
             </div>
             <strong style="font-family:var(--mono);font-size:13px;color:var(--teal)">${fmt_money(h.amount)}</strong>
           </div>`;
@@ -20628,7 +20671,7 @@ async function viewPurchaseDetails(id) {
         <div class="sp-info-item"><i class="fas fa-warehouse"></i><div><div class="sp-label">Warehouse</div><div class="sp-val">${escHtml(p.warehouse||'Main Warehouse')}</div></div></div>
         <div class="sp-info-item"><i class="fas fa-file-invoice"></i><div><div class="sp-label">Supplier Invoice Ref.</div><div class="sp-val">${escHtml(p.supplier_invoice_ref||'—')}</div></div></div>
         <div class="sp-info-item"><i class="fas fa-handshake"></i><div><div class="sp-label">Payment Terms</div><div class="sp-val">${escHtml(p.payment_terms||'—')}</div></div></div>
-        <div class="sp-info-item"><i class="fas fa-credit-card"></i><div><div class="sp-label">Payment Mode</div><div class="sp-val">${escHtml(p.payment_type||'—')}</div></div></div>
+        <div class="sp-info-item"><i class="fas fa-credit-card"></i><div><div class="sp-label">Payment Mode</div><div class="sp-val">${escHtml(pmLabel(p.payment_type||'—'))}</div></div></div>
         ${p.expected_payment_date ? `<div class="sp-info-item"><i class="fas fa-calendar-check" style="color:${outstanding>0 && new Date(p.expected_payment_date) < new Date()?'var(--red)':''}"></i><div><div class="sp-label">Expected Payment Date</div><div class="sp-val" style="color:${outstanding>0 && new Date(p.expected_payment_date) < new Date()?'var(--red)':''}">${fmt_date_disp(p.expected_payment_date)}${outstanding>0 && new Date(p.expected_payment_date) < new Date() ? ' (overdue)' : ''}</div></div></div>` : ''}
       </div>
     </div>
@@ -20644,7 +20687,7 @@ async function viewPurchaseDetails(id) {
             <div style="width:30px;height:30px;border-radius:8px;background:var(--teal-bg);color:var(--teal);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:11px;font-weight:700">#${paymentHistory.length - i}</div>
             <div style="flex:1;min-width:0">
               <div style="font-size:12.5px;font-weight:600">${dateStr}${timeStr ? ' · ' + timeStr : ''}</div>
-              <div style="font-size:11px;color:var(--muted)">${escHtml(h.method||'—')}${h.transaction_id ? ' · Ref: ' + escHtml(h.transaction_id) : ''}${h.notes ? ' · ' + escHtml(h.notes) : ''}</div>
+              <div style="font-size:11px;color:var(--muted)">${escHtml(pmLabel(h.method||'—'))}${h.transaction_id ? ' · Ref: ' + escHtml(h.transaction_id) : ''}${h.notes ? ' · ' + escHtml(h.notes) : ''}</div>
             </div>
             <strong style="font-family:var(--mono);font-size:13px;color:var(--teal)">${fmt_money(h.amount)}</strong>
           </div>`;
@@ -21360,7 +21403,7 @@ function renderPurchases() {
       </td>
       <td><span id="pur-paystatus-badge-${p.id}" style="font-size:11px;font-weight:700;color:${pc.color};background:${pc.bg};padding:2px 9px;border-radius:10px">${escHtml(payLabel)}</span></td>
       <td>${(p.status === 'Paid' || p.status === 'Partial') && p.last_payment_date ? `<span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--blue);background:var(--blue-bg);padding:2px 9px;border-radius:10px;white-space:nowrap"><i class="fas fa-calendar-days" style="font-size:10px"></i>${fmt_date_disp(p.last_payment_date)}</span>` : `<span style="color:var(--muted2)">—</span>`}</td>
-      <td>${p.status === 'Pending' ? `<span style="color:var(--muted2)">—</span>` : escHtml(p.payment_type||'—')}</td>
+      <td>${p.status === 'Pending' ? `<span style="color:var(--muted2)">—</span>` : escHtml(pmLabel(p.payment_type||'—'))}</td>
       <td>
         <div class="action-cell" style="display:flex;gap:2px;align-items:center">
           <button class="act-btn" title="View" onclick="viewPurchaseDetails(${p.id})"><i class="fas fa-eye"></i></button>
@@ -21752,7 +21795,8 @@ function goToNewPurchase() {
   document.getElementById('pne-title').textContent = 'New Purchase Entry';
   document.getElementById('pne-subtitle').textContent = 'Local Purchase — grains, spices & other produce';
   document.getElementById('pn-no').value = '';
-  document.getElementById('pn-date').value = fmt_date(new Date());
+  document.getElementById('pn-date').value = cihDefaultDate();
+  PNE.payDateTouched = false;
   document.getElementById('pn-suppliertype').value = 'Farmer';
   document.getElementById('pn-refpo').value = '';
   document.getElementById('pn-weighingtype').value = 'Dharam Kanta';
@@ -21804,8 +21848,9 @@ function goToNewPurchase() {
   document.getElementById('pne-split-panel').style.display = 'none';
   document.getElementById('pne-split-rows').innerHTML = '';
   document.getElementById('pn-transactionno').value = '';
-  document.getElementById('pn-paydate').value = fmt_date(new Date());
+  document.getElementById('pn-paydate').value = document.getElementById('pn-date').value;
   document.getElementById('pn-notes').value = '';
+  if (cihTodayOutsideSession()) toast(`ℹ️ Today is outside the active session, so dates start at ${fmt_date_disp(GLOBAL_DATE_FROM)}`, 'info', 4500);
   document.getElementById('pn-attachment').value = '';
   document.getElementById('pne-supplier-summary').innerHTML = '<div class="pne-summary-empty">Select a supplier to see their purchase history.</div>';
   renderPNEItemsTable();
@@ -22203,6 +22248,7 @@ function calcPurchaseNewTotals() {
 
   const grand = +(taxable + gstAmt).toFixed(2);
   document.getElementById('pn-sum-grand').textContent = fmt_money(grand);
+  PNE.lastGrand = grand; // used by the overpayment check on save
 
   // Keep Amount Paid in sync with Payment Status — Paid always mirrors
   // the grand total; Pending is forced back to 0 (previously only Paid
@@ -22234,6 +22280,18 @@ function updatePNEPaymentModeVisibility(payStatus) {
   const wrap = document.getElementById('pn-paidfields-wrap');
   if (!wrap) return;
   wrap.style.display = (payStatus === 'Pending') ? 'none' : '';
+}
+
+// The payment date follows the purchase date until the user sets it themselves.
+function pneOnPurchaseDateChange() {
+  if (PNE.payDateTouched) return;
+  const pd = document.getElementById('pn-paydate');
+  if (pd) pd.value = document.getElementById('pn-date').value;
+}
+function pneOnPayDateChange() {
+  PNE.payDateTouched = true;
+  const d = document.getElementById('pn-date').value, pd = document.getElementById('pn-paydate').value;
+  if (d && pd && pd < d) toast('⚠️ Payment date is earlier than the purchase date — please check', 'warning', 4500);
 }
 
 function updatePNEPartialCard(grand, payStatus) {
@@ -22498,6 +22556,7 @@ async function editPurchase(id) {
     document.getElementById('pne-subtitle').textContent = p.purchase_no;
     document.getElementById('pn-no').value = p.purchase_no;
     document.getElementById('pn-date').value = p.purchase_date;
+    PNE.payDateTouched = true; // editing: never move a saved payment date on its own
     document.getElementById('pn-suppliertype').value = p.supplier_type || 'Farmer';
     document.getElementById('pn-refpo').value = p.reference_po_no || '';
     document.getElementById('pn-weighingtype').value = p.weighing_type || 'Dharam Kanta';
@@ -22797,6 +22856,14 @@ async function savePurchaseEntry(mode, btnEl) {
   if (purZeroQty) { toast('⚠️ Enter weight or quantity for all items', 'warning'); return; }
   const purZeroRate = PNE.items.find(it => !(parseFloat(it.rate) > 0));
   if (purZeroRate) { toast('⚠️ Rate must be greater than 0 for all items', 'warning'); return; }
+  {
+    const _paid = parseFloat(document.getElementById('pn-amountpaid').value) || 0;
+    const _grand = parseFloat(PNE.lastGrand);
+    if (document.getElementById('pn-paystatus').value !== 'Pending' && isFinite(_grand) && _paid > _grand + 0.01) {
+      toast(`⚠️ Amount paid (${fmt_money(_paid)}) is more than the bill total (${fmt_money(_grand)}). Please correct the amount.`, 'warning', 6000);
+      return;
+    }
+  }
 
   const attachment = await pneReadAttachment();
   const gstApplicable = document.getElementById('pn-gst-yes').classList.contains('active');
@@ -22902,6 +22969,7 @@ async function savePurchaseEntry(mode, btnEl) {
       // same tab state, it would incorrectly look like a retry of this one.
       PNE.idempotencyKey = crypto.randomUUID();
       consumeEditApproval(); toast('✅ Purchase saved!', 'success');
+      if (res.cash_book_warning) toast('⚠️ ' + res.cash_book_warning, 'warning', 8000);
     }
     const [r, prd, stk] = await Promise.all([api('api/purchases.php'), api('api/products.php'), api('api/stock.php')]);
     STATE.purchases = Array.isArray(r.data) ? r.data : STATE.purchases;
@@ -22980,7 +23048,7 @@ function pnePaymentHistoryTableHTML(paymentHistory, grandTotal) {
     const timeStr = dt && !isNaN(dt) ? dt.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true}) : '';
     return `<tr>
       <td style="padding:6px 8px;border:1px solid #ccc;white-space:nowrap">${dateStr}${timeStr ? ' ' + timeStr : ''}</td>
-      <td style="padding:6px 8px;border:1px solid #ccc">${escHtml(h.method||'—')}</td>
+      <td style="padding:6px 8px;border:1px solid #ccc">${escHtml(pmLabel(h.method||'—'))}</td>
       <td style="padding:6px 8px;border:1px solid #ccc">${escHtml(h.transaction_id||'—')}</td>
       <td style="padding:6px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">${fmt_money(h.amount)}</td>
       <td style="padding:6px 8px;border:1px solid #ccc">${escHtml(h.paid_by_name||'—')}</td>
@@ -23596,7 +23664,7 @@ async function openPaymodeDetail(type, mode) {
             // this amount is part of a larger split, not a pure payment.
             const chips = (x.is_split && x.breakdown && x.breakdown.length)
               ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${x.breakdown.map(b =>
-                  `<span style="font-size:10px;background:var(--bg);color:var(--muted);padding:1px 7px;border-radius:7px;font-weight:600">${escHtml(b.method)} ${fmt_money(b.amount)}</span>`
+                  `<span style="font-size:10px;background:var(--bg);color:var(--muted);padding:1px 7px;border-radius:7px;font-weight:600">${escHtml(pmLabel(b.method))} ${fmt_money(b.amount)}</span>`
                 ).join('')}</div>`
               : '';
             const splitBadge = x.is_split ? `<span style="font-size:9.5px;font-weight:700;color:#455A64;background:#ECEFF1;padding:1px 6px;border-radius:7px;margin-left:6px;vertical-align:middle">SPLIT</span>` : '';
@@ -23707,12 +23775,12 @@ async function renderFinanceReport() {
         const pct = (!isSplit && total) ? ((m.amount/total)*100).toFixed(2) : null;
         const chips = (isSplit && m.breakdown && m.breakdown.length)
           ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;padding-left:17px">${m.breakdown.map(b =>
-              `<span style="font-size:10.5px;background:var(--bg);color:${pmColors[b.method]||'#555'};padding:2px 8px;border-radius:8px;font-weight:600">${escHtml(b.method)} ${fmt_money(b.amount)}</span>`
+              `<span style="font-size:10.5px;background:var(--bg);color:${pmColors[b.method]||'#555'};padding:2px 8px;border-radius:8px;font-weight:600">${escHtml(pmLabel(b.method))} ${fmt_money(b.amount)}</span>`
             ).join('')}</div>`
           : '';
         return `<div style="${isSplit ? 'border-top:1px dashed var(--border);margin-top:6px;padding-top:10px' : ''}">
           <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;border-radius:6px;padding:3px 4px;margin:-3px -4px" onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background='transparent'" onclick="openPaymodeDetail('${type}','${escHtml(m.mode)}')" title="${isSplit ? 'Already counted inside its real methods above — click to see which transactions were split' : 'Click to see who — the transactions behind this total'}">
-            <span style="display:flex;align-items:center;gap:8px"><span style="width:9px;height:9px;border-radius:50%;background:${pmColors[m.mode]||'#889'}"></span>${escHtml(m.mode)}</span>
+            <span style="display:flex;align-items:center;gap:8px"><span style="width:9px;height:9px;border-radius:50%;background:${pmColors[m.mode]||'#889'}"></span>${escHtml(pmLabel(m.mode))}</span>
             <span><strong>${fmt_money(m.amount)}</strong> ${pct !== null ? `<span style="color:var(--muted);font-size:11px">(${pct}%)</span>` : ''}</span>
           </div>
           ${chips}
@@ -27291,7 +27359,7 @@ async function openRecordPurchasePayment(purchaseId) {
     document.getElementById('rpp-already').textContent = fmt_money(alreadyPaid);
     document.getElementById('rpp-remaining').textContent = fmt_money(remaining);
     document.getElementById('rpp-amount').value = remaining.toFixed(2);
-    document.getElementById('rpp-date').value = fmt_date(new Date());
+    document.getElementById('rpp-date').value = cihDefaultDate();
     document.getElementById('rpp-method').value = 'UPI';
     document.getElementById('rpp-txn').value = '';
     document.getElementById('rpp-notes').value = '';
@@ -27305,7 +27373,7 @@ async function openRecordPurchasePayment(purchaseId) {
         <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:var(--bg);border-radius:7px;font-size:12px">
           <div>
             <span style="font-weight:700">#${rows.length - i}</span>
-            <span style="color:var(--muted);margin-left:6px">${fmt_date_disp(h.payment_date)}${h.payment_date ? ' · ' + fmt_time_ampm(h.payment_date) : ''} · ${escHtml(h.method||'—')}</span>
+            <span style="color:var(--muted);margin-left:6px">${fmt_date_disp(h.payment_date)}${h.payment_date ? ' · ' + fmt_time_ampm(h.payment_date) : ''} · ${escHtml(pmLabel(h.method||'—'))}</span>
           </div>
           <strong style="font-family:var(--mono)">${fmt_money(h.amount)}</strong>
         </div>`).join('');
@@ -27335,6 +27403,17 @@ function updateRPPNotice() {
   const saveBtn = document.getElementById('rpp-save-btn');
   const stillDue = Math.max(0, remaining - amt);
 
+  if (amt > remaining + 0.004) {
+    notice.style.display = 'flex';
+    notice.style.background = '#FFEBEE';
+    notice.style.color = '#B71C1C';
+    noticeText.textContent = remaining > 0.004
+      ? `This is more than the ${fmt_money(remaining)} still due on this purchase.`
+      : 'This purchase is already fully paid.';
+    saveBtn.disabled = true;
+    return;
+  }
+  saveBtn.disabled = false;
   if (amt > 0 && amt < remaining - 0.004) {
     notice.style.display = 'flex';
     notice.style.background = '#FFF3E0';
@@ -27353,6 +27432,10 @@ async function saveRecordPurchasePayment() {
   if (!RPP_ACTIVE_PURCHASE) return;
   const amount = parseFloat(document.getElementById('rpp-amount').value) || 0;
   if (amount <= 0) { toast('⚠️ Enter an amount greater than 0', 'warning'); return; }
+  {
+    const _due = Math.max(0, (parseFloat(RPP_ACTIVE_PURCHASE.total) || 0) - (parseFloat(RPP_ACTIVE_PURCHASE.amount_paid) || 0));
+    if (amount > _due + 0.004) { toast(_due > 0.004 ? `⚠️ This payment is more than the ${fmt_money(_due)} still due` : '⚠️ This purchase is already fully paid', 'warning'); return; }
+  }
 
   const btn = document.getElementById('rpp-save-btn');
   if (btn) { btn.disabled = true; }
@@ -27433,7 +27516,7 @@ async function openRecordSalePayment(saleId) {
         <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:var(--bg);border-radius:7px;font-size:12px">
           <div>
             <span style="font-weight:700">#${rows.length - i}</span>
-            <span style="color:var(--muted);margin-left:6px">${fmt_date_disp(h.payment_date)}${h.payment_date ? ' · ' + fmt_time_ampm(h.payment_date) : ''} · ${escHtml(h.method||'—')}</span>
+            <span style="color:var(--muted);margin-left:6px">${fmt_date_disp(h.payment_date)}${h.payment_date ? ' · ' + fmt_time_ampm(h.payment_date) : ''} · ${escHtml(pmLabel(h.method||'—'))}</span>
           </div>
           <strong style="font-family:var(--mono)">${fmt_money(h.amount)}</strong>
         </div>`).join('');
@@ -27518,7 +27601,8 @@ async function deletePurchase(id) {
   });
   if (!conf.isConfirmed) return;
   try {
-    await api('api/purchases.php?id=' + id, 'DELETE');
+    const _del = await api('api/purchases.php?id=' + id, 'DELETE');
+    if (_del && _del.cash_book_warning) toast('⚠️ ' + _del.cash_book_warning, 'warning', 8000);
     STATE.purchases = STATE.purchases.filter(x => String(x.id) !== String(id));
     renderPurchases();
     toast('🗑️ Purchase deleted', 'info');
@@ -33004,6 +33088,22 @@ function exportAgingCSV() {
 // — owner/super_admin always pass. See SERVER.canCihEdit/canCihDelete.
 // ══════════════════════════════════════════════════════════════
 let CIH_GDR_WAS_ACTIVE = false; // tracks previous render, same restore-on-OFF fix as Finance Report/Stock History
+let CIH_IS_OWNER_API = null; // set from the server (is_owner); falls back to the logged-in role until then
+function cihIsOwnerUI() {
+  return CIH_IS_OWNER_API !== null ? CIH_IS_OWNER_API : ['owner', 'super_admin'].includes(SERVER.user?.role);
+}
+// A new Cash Book / purchase / expense date should not default to "today" when today is outside the
+// session being worked in — start at the session's first day instead.
+function cihDefaultDate() {
+  const t = fmt_date(new Date());
+  if (GLOBAL_DATE_ACTIVE && GLOBAL_DATE_FROM && GLOBAL_DATE_TO && (t < GLOBAL_DATE_FROM || t > GLOBAL_DATE_TO)) return GLOBAL_DATE_FROM;
+  return t;
+}
+function cihTodayOutsideSession() {
+  const t = fmt_date(new Date());
+  return !!(GLOBAL_DATE_ACTIVE && GLOBAL_DATE_FROM && GLOBAL_DATE_TO && (t < GLOBAL_DATE_FROM || t > GLOBAL_DATE_TO));
+}
+let CIH_LAST_CARRIED = null;
 let CIH_SESSION_ALREADY_CARRIED = false; // true when the active session was already carried forward AND the strict restriction is on
 
 async function renderCashInHand() {
@@ -33012,7 +33112,7 @@ async function renderCashInHand() {
   const cfBtn = document.getElementById('cih-carryforward-btn');
   if (addBtn) addBtn.style.display = SERVER.canCihEdit ? '' : 'none';
   if (corrBtn) corrBtn.style.display = SERVER.canCihDelete ? '' : 'none';
-  if (cfBtn) cfBtn.style.display = SERVER.canCihEdit ? '' : 'none';
+  if (cfBtn) cfBtn.style.display = (SERVER.canCihEdit && cihIsOwnerUI()) ? '' : 'none'; // carry forward is owner-only
 
   // Default the period filter to May 1 (this year) → today, the first time
   // the page opens — unless the Global Date Range is active, in which case
@@ -33048,9 +33148,9 @@ async function renderCashInHand() {
     // number that would rarely ever be zero.
     const balLabelEl = document.getElementById('cih-balance-label');
     if (GLOBAL_DATE_ACTIVE) {
-      if (balLabelEl) balLabelEl.textContent = `Net for Session (${fmt_date_disp(GLOBAL_DATE_FROM)} – ${fmt_date_disp(GLOBAL_DATE_TO)})`;
-      // Actual value + card styling is set by renderCashInHandBreakdown()
-      // below, which already fetches Total In/Out for this exact range.
+      if (balLabelEl) balLabelEl.textContent = `Closing Balance — Session (${fmt_date_disp(GLOBAL_DATE_FROM)} – ${fmt_date_disp(GLOBAL_DATE_TO)})`;
+      // Actual value + card styling is set by loadCihLedger() below,
+      // from the session summary the server returns for this exact range.
     } else {
       const r = await api('api/cash_in_hand.php?limit=1');
       const bal = parseFloat(r.balance) || 0;
@@ -33107,12 +33207,22 @@ async function loadCihLedger(offset = 0) {
     const qs = `limit=${CIH_PAGE_SIZE}&offset=${offset}` + (from ? `&from=${from}` : '') + (to ? `&to=${to}` : '') + `&include_expenses=${showExp}`;
     const r = await api(`api/cash_in_hand.php?${qs}`);
     CIH_LATEST_ID = r.latest_id || 0;
+    if (typeof r.is_owner === 'boolean') {
+      CIH_IS_OWNER_API = r.is_owner;
+      const cfB = document.getElementById('cih-carryforward-btn');
+      if (cfB) cfB.style.display = (SERVER.canCihEdit && r.is_owner) ? '' : 'none';
+    }
+    if (offset === 0 && r.summary) renderCihSummary(r.summary, r.incoming);
     const rows = r.data || [];
     if (offset === 0) CIH_LEDGER_ROWS = rows; else CIH_LEDGER_ROWS = CIH_LEDGER_ROWS.concat(rows);
     const rowsHtml = rows.map(l => {
       const amt = parseFloat(l.amount)||0;
       const isIn = l.direction === 'in';
-      const typeLabel = { topup:'Top-up', purchase:'Purchase', expense:'Expense', adjustment:'Adjustment', carry_forward:'Carried Forward' }[l.type] || l.type;
+      let typeLabel = { topup:'Cash Added', purchase:'Purchase', expense:'Expense', adjustment:'Adjustment', carry_forward:'Brought Forward' }[l.type] || l.type;
+      const rt = l.reference_type || '';
+      if (rt === 'carry_out')      typeLabel = l.type === 'adjustment' ? 'Carry Forward Undone' : 'Carried Forward';
+      else if (rt === 'carry_in')  typeLabel = l.type === 'adjustment' ? 'Carry Forward Undone' : 'Brought Forward';
+      else if (l.type === 'adjustment' && /^Reversal:/i.test(l.note || '')) typeLabel = 'Reversal';
       const typeColor  = isIn ? '#00897B' : '#E53935';
       const canEdit = SERVER.canCihEdit && l.type === 'topup' && Number(l.id) === CIH_LATEST_ID;
       return `<tr>
@@ -33143,6 +33253,40 @@ async function loadCihLedger(offset = 0) {
     if (moreBtn) moreBtn.style.display = (offset + rows.length) < r.total ? '' : 'none';
   } catch(e) { toast('❌ ' + e.message, 'error'); }
 }
+function renderCihSummary(sm, incoming) {
+  const set = (id, v, col) => { const e = document.getElementById(id); if (e) { e.textContent = fmt_money(v); if (col) e.style.color = col; } };
+  set('cih-sum-opening',  sm.opening);
+  set('cih-sum-receipts', sm.receipts);
+  set('cih-sum-payments', sm.payments);
+  set('cih-sum-carried',  sm.carried);
+  set('cih-sum-closing',  sm.closing, sm.closing < 0 ? '#E53935' : '#1565C0');
+  const sub = document.getElementById('cih-sum-opening-sub');
+  if (sub) sub.textContent = incoming ? `From ${incoming.source_name}` : (sm.opening ? 'Brought forward' : 'Nothing brought forward');
+  // In session mode the big balance card shows this session's closing balance.
+  if (GLOBAL_DATE_ACTIVE) {
+    CIH_CURRENT_BALANCE = sm.closing;
+    const balEl = document.getElementById('cih-balance');
+    if (balEl) { balEl.textContent = fmt_money(sm.closing); balEl.style.color = sm.closing < 0 ? '#E53935' : 'var(--teal)'; }
+    const flagEl = document.getElementById('cih-negative-flag');
+    if (flagEl) flagEl.style.display = sm.closing < 0 ? 'inline-block' : 'none';
+  }
+}
+
+function renderCihCarriedBanner(cc) {
+  const el = document.getElementById('cih-carried-banner');
+  if (!el) return;
+  CIH_LAST_CARRIED = (cc && cc.carried) ? cc : null;
+  if (!cc || !cc.carried) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const where = cc.target_name ? ` to <strong>${escHtml(cc.target_name)}</strong>` : '';
+  const when = cc.when ? ` on ${fmt_date_disp(String(cc.when).slice(0, 10))}` : '';
+  const undo = (cc.can_undo && cc.transfer_id)
+    ? ` <button class="btn btn-outline" style="font-size:11.5px;padding:3px 10px;margin-left:8px" onclick="openUndoCarryForward(${Number(cc.transfer_id)})"><i class="fas fa-rotate-left"></i> Undo</button>` : '';
+  el.style.display = 'block';
+  el.innerHTML = `<i class="fas fa-right-left"></i> <strong>Already forwarded</strong> — ${fmt_money(Math.abs(cc.amount))}${where}${when} by ${escHtml(cc.by_name || 'someone')}. Nothing is left to spend in this session. `
+    + `<a href="#" onclick="document.getElementById('cih-tbody').scrollIntoView({behavior:'smooth'});return false" style="color:#1565C0;font-weight:700">View entry</a>${undo}`
+    + (cc.legacy ? '<div style="font-weight:500;font-size:11.5px;margin-top:4px">This was recorded the older way and cannot be undone here.</div>' : '');
+}
+
 function loadCihLedgerMore() { loadCihLedger(CIH_LEDGER_OFFSET + CIH_PAGE_SIZE); }
 
 async function renderCashInHandBreakdown() {
@@ -33156,16 +33300,8 @@ async function renderCashInHandBreakdown() {
   CIH_SESSION_ALREADY_CARRIED = false;
   try {
     const cc = await api(`api/cash_in_hand.php?check_carried=1&to=${to}`);
-    const bannerEl = document.getElementById('cih-carried-banner');
-    if (cc.carried) {
-      CIH_SESSION_ALREADY_CARRIED = !!cc.restrict_enabled;
-      if (bannerEl) {
-        bannerEl.style.display = 'block';
-        bannerEl.innerHTML = `<i class="fas fa-right-left"></i> This session's closing balance (₹${Math.abs(cc.amount).toLocaleString('en-IN',{minimumFractionDigits:2})}) was already carried forward on ${fmt_date_disp(cc.when)} by ${escHtml(cc.by_name)} — treat this as already used, not available.`;
-      }
-    } else if (bannerEl) {
-      bannerEl.style.display = 'none';
-    }
+    CIH_SESSION_ALREADY_CARRIED = !!(cc.carried && cc.restrict_enabled);
+    renderCihCarriedBanner(cc);
   } catch(e) { /* non-fatal — banner just won't show */ }
   const addBtn2 = document.getElementById('cih-addfunds-btn');
   const corrBtn2 = document.getElementById('cih-correction-btn');
@@ -33176,26 +33312,6 @@ async function renderCashInHandBreakdown() {
 
   try {
     const r = await api(`api/cash_in_hand.php?breakdown=1&from=${from}&to=${to}`);
-    const totalIn = parseFloat(r.total_in) || 0;
-    const totalOut = parseFloat(r.total_out) || 0;
-    const inEl = document.getElementById('cih-total-in');
-    const outEl = document.getElementById('cih-total-out');
-    if (inEl) inEl.textContent = fmt_money(totalIn);
-    if (outEl) outEl.textContent = fmt_money(totalOut);
-
-    const remaining = totalIn - totalOut;
-    const remEl = document.getElementById('cih-remaining-balance');
-    if (remEl) { remEl.textContent = fmt_money(remaining); remEl.style.color = remaining < 0 ? '#E53935' : '#1565C0'; }
-
-    if (GLOBAL_DATE_ACTIVE) {
-      const netBal = totalIn - totalOut;
-      CIH_CURRENT_BALANCE = netBal;
-      const balEl = document.getElementById('cih-balance');
-      if (balEl) { balEl.textContent = fmt_money(netBal); balEl.style.color = netBal < 0 ? '#E53935' : 'var(--teal)'; }
-      const flagEl = document.getElementById('cih-negative-flag');
-      if (flagEl) flagEl.style.display = netBal < 0 ? 'inline-block' : 'none';
-    }
-
     const breakdown = r.breakdown || [];
     const chartEl = document.getElementById('cih-breakdown-chart');
     const emptyEl = document.getElementById('cih-chart-empty');
@@ -33241,8 +33357,8 @@ async function renderCashInHandBreakdown() {
 let CIH_CURRENT_BALANCE = 0; // cached from the last balance fetch, used by the Add Funds / Correction live previews
 
 function openAddFundsModal() {
-  if (!SERVER.canCihEdit) { toast('⚠️ You don\'t have permission to add funds to Cash in Hand', 'warning'); return; }
-  document.getElementById('cih-af-date').value = fmt_date(new Date());
+  if (!SERVER.canCihEdit) { toast('⚠️ You don\'t have permission to add cash to the Cash Book', 'warning'); return; }
+  document.getElementById('cih-af-date').value = cihDefaultDate();
   document.getElementById('cih-af-amount').value = '';
   document.getElementById('cih-af-note').value = '';
   _cihUpdateAddFundsPreview();
@@ -33265,8 +33381,9 @@ async function saveAddFunds() {
   const btn = document.getElementById('cih-af-save-btn');
   if (btn) { if (btn.disabled) return; btn.disabled = true; }
   try {
-    await api('api/cash_in_hand.php?action=topup', 'POST', payload);
-    toast('✅ Funds added!', 'success');
+    const tr = await api('api/cash_in_hand.php?action=topup', 'POST', payload);
+    toast('✅ Cash added to the Cash Book', 'success');
+    if (tr && tr.date_adjusted) toast(`ℹ️ Dated ${fmt_date_disp(tr.entry_date)} so it stays inside the active session`, 'info', 5000);
     closeModal('modal-addfunds');
     renderCashInHand();
   } catch(e) { toast('❌ ' + e.message, 'error'); }
@@ -33311,7 +33428,7 @@ async function checkCihRestrictionBanner(selectId, bannerId) {
     if (cc.carried) {
       banner.style.display = 'block';
       const blocked = !!cc.restrict_enabled;
-      banner.innerHTML = `<i class="fas fa-triangle-exclamation"></i> This session's Cash in Hand balance (₹${Math.abs(cc.amount).toLocaleString('en-IN',{minimumFractionDigits:2})}) was already carried forward on ${fmt_date_disp(cc.when)} by ${escHtml(cc.by_name)}.` +
+      banner.innerHTML = `<i class="fas fa-triangle-exclamation"></i> This session's Cash Book balance (₹${Math.abs(cc.amount).toLocaleString('en-IN',{minimumFractionDigits:2})}) was already carried forward on ${fmt_date_disp(cc.when)} by ${escHtml(cc.by_name)}.` +
         (blocked ? ' <strong>This payment method is blocked for this session</strong> — turn off the restriction in Settings if genuinely needed.' : ' Using it is still allowed since the restriction is currently off in Settings.');
     } else {
       banner.style.display = 'none';
@@ -33319,73 +33436,147 @@ async function checkCihRestrictionBanner(selectId, bannerId) {
   } catch(e) { if (myReqId === _cihBannerReqId) banner.style.display = 'none'; }
 }
 
-function openCarryForwardModal() {
+let CF_OPTIONS = [];
+async function openCarryForwardModal() {
+  if (!cihIsOwnerUI()) { toast('⚠️ Only the owner can carry forward the Cash Book balance', 'warning'); return; }
   if (!GLOBAL_DATE_ACTIVE || !GLOBAL_ACTIVE_PRESET_ID) {
     toast('⚠️ Activate a session first (Settings → Date Range Presets) — carry forward moves a balance INTO the currently active session', 'warning');
     return;
   }
-  const activePreset = GLOBAL_DATE_PRESETS.find(p => p.id === GLOBAL_ACTIVE_PRESET_ID);
   const sel = document.getElementById('cf-source-session');
-  const otherPresets = GLOBAL_DATE_PRESETS.filter(p => p.id !== GLOBAL_ACTIVE_PRESET_ID);
-  sel.innerHTML = '<option value="">— Select a session —</option>' +
-    otherPresets.map(p => `<option value="${p.id}">${escHtml(p.name)} (${fmt_date_disp(p.from)} – ${fmt_date_disp(p.to)})</option>`).join('');
-  document.getElementById('cf-target-name').textContent = activePreset ? activePreset.name : 'current session';
+  const field = document.getElementById('cf-field');
+  const none = document.getElementById('cf-none');
+  const reasons = document.getElementById('cf-reasons');
+  const note = document.getElementById('cf-target-note');
+  const btn = document.getElementById('cf-confirm-btn');
+  // Reset EVERY time the modal opens — the button used to stay on
+  // "Transferring…" after a successful transfer.
+  btn.disabled = true; btn.innerHTML = '<i class="fas fa-check"></i> Confirm Transfer';
   document.getElementById('cf-preview').style.display = 'none';
-  document.getElementById('cf-confirm-btn').disabled = true;
+  none.style.display = 'none'; reasons.style.display = 'none'; reasons.innerHTML = '';
+  field.style.display = ''; note.style.display = '';
+  sel.innerHTML = '<option value="">Loading…</option>';
+  const activePreset = GLOBAL_DATE_PRESETS.find(p => p.id === GLOBAL_ACTIVE_PRESET_ID);
+  document.getElementById('cf-target-name').textContent = activePreset ? activePreset.name : 'current session';
   openModal('modal-carryforward');
+  try {
+    const r = await api('api/cash_in_hand.php?carry_options=1');
+    CIH_IS_OWNER_API = !!r.is_owner;
+    if (!r.is_owner) { closeModal('modal-carryforward'); toast('⚠️ Only the owner can carry forward the Cash Book balance', 'warning'); return; }
+    CF_OPTIONS = r.options || [];
+    if (r.target) document.getElementById('cf-target-name').textContent = r.target.name;
+    if (!r.target || !CF_OPTIONS.length) {
+      // Never offer a later session as a source.
+      field.style.display = 'none'; note.style.display = 'none';
+      none.style.display = 'block';
+      none.innerHTML = '<i class="fas fa-circle-info" style="color:#1565C0"></i> ' + escHtml(r.message || 'No previous session to carry forward from.');
+      return;
+    }
+    const tail = o => o.status === 'ready' ? ` — ${fmt_money(o.closing)}`
+      : (o.status === 'forwarded' ? ' — already forwarded' : (o.status === 'empty' ? ' — nothing to carry' : ' — carry an earlier one first'));
+    sel.innerHTML = '<option value="">— Select a session —</option>' + CF_OPTIONS.map(o =>
+      `<option value="${escHtml(o.id)}"${o.status === 'ready' ? '' : ' disabled'}>${escHtml(o.name)} (${fmt_date_disp(o.from)} – ${fmt_date_disp(o.to)})${tail(o)}</option>`).join('');
+    const notReady = CF_OPTIONS.filter(o => o.status !== 'ready');
+    if (notReady.length) {
+      reasons.style.display = 'block';
+      reasons.innerHTML = notReady.map(o => `<div><i class="fas fa-lock" style="font-size:10px"></i> <strong>${escHtml(o.name)}</strong>: ${escHtml(o.reason)}</div>`).join('');
+    }
+    const ready = CF_OPTIONS.filter(o => o.status === 'ready');
+    if (ready.length === 1) { sel.value = ready[0].id; onCarryForwardSourceChange(); }
+  } catch(e) { closeModal('modal-carryforward'); toast('❌ ' + e.message, 'error'); }
 }
 
-async function onCarryForwardSourceChange() {
+function onCarryForwardSourceChange() {
   const sourceId = document.getElementById('cf-source-session').value;
   const previewEl = document.getElementById('cf-preview');
   const confirmBtn = document.getElementById('cf-confirm-btn');
-  if (!sourceId) { previewEl.style.display = 'none'; confirmBtn.disabled = true; return; }
-
-  const source = GLOBAL_DATE_PRESETS.find(p => p.id === sourceId);
-  if (!source) return;
-  try {
-    const r = await api(`api/cash_in_hand.php?limit=1&to=${source.to}`);
-    const bal = parseFloat(r.balance_as_of) || 0;
-    document.getElementById('cf-preview-amount').textContent = fmt_money(bal);
-    document.getElementById('cf-preview-amount').style.color = bal < 0 ? '#E53935' : '#1565C0';
-    document.getElementById('cf-preview-date').textContent = `As of ${fmt_date_disp(source.to)}, end of "${source.name}"`;
-    previewEl.style.display = 'block';
-    confirmBtn.disabled = Math.abs(bal) < 0.01;
-    if (Math.abs(bal) < 0.01) document.getElementById('cf-preview-date').textContent += ' — nothing to carry forward';
-  } catch(e) { toast('❌ ' + e.message, 'error'); }
+  const o = CF_OPTIONS.find(x => String(x.id) === String(sourceId));
+  if (!o || o.status !== 'ready') { previewEl.style.display = 'none'; confirmBtn.disabled = true; return; }
+  const bal = parseFloat(o.closing) || 0;
+  document.getElementById('cf-preview-amount').textContent = fmt_money(bal);
+  document.getElementById('cf-preview-amount').style.color = bal < 0 ? '#E53935' : '#1565C0';
+  document.getElementById('cf-preview-date').textContent = `As of ${fmt_date_disp(o.to)}, end of "${o.name}"`;
+  previewEl.style.display = 'block';
+  confirmBtn.disabled = Math.abs(bal) < 0.01;
 }
 
 async function confirmCarryForward() {
   const sourceId = document.getElementById('cf-source-session').value;
-  const source = GLOBAL_DATE_PRESETS.find(p => p.id === sourceId);
+  const o = CF_OPTIONS.find(x => String(x.id) === String(sourceId));
   const activePreset = GLOBAL_DATE_PRESETS.find(p => p.id === GLOBAL_ACTIVE_PRESET_ID);
-  if (!source || !activePreset) return;
-
+  if (!o || !activePreset) return;
   const btn = document.getElementById('cf-confirm-btn');
+  if (btn.disabled) return; // double-click guard
   btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Transferring…';
   try {
     const r = await api('api/cash_in_hand.php?action=carry_forward', 'POST', {
-      source_to_date: source.to,
+      source_to_date: o.to,
       entry_date: activePreset.from,
-      source_session_name: source.name,
+      source_preset_id: o.id,
+      source_session_name: o.name,
     });
     closeModal('modal-carryforward');
-    toast(`✅ ₹${Math.abs(r.amount).toLocaleString('en-IN',{minimumFractionDigits:2})} carried forward from "${source.name}"`, 'success');
+    toast(`✅ ${fmt_money(Math.abs(r.amount))} carried forward from "${o.name}"`, 'success');
     renderCashInHand();
   } catch(e) {
     toast('❌ ' + e.message, 'error');
-    btn.disabled = false; btn.innerHTML = '<i class="fas fa-check"></i> Confirm Transfer';
+  } finally {
+    btn.innerHTML = '<i class="fas fa-check"></i> Confirm Transfer';
+    btn.disabled = true; // re-enabled when the modal is opened again and a session is chosen
+  }
+}
+
+// ── Undo a carry forward (owner only). Asks for a reason; if the receiving
+// session has already spent part of the money, the server asks us to confirm.
+let CF_UNDO_CONFIRM = false;
+function openUndoCarryForward(id) {
+  if (!cihIsOwnerUI()) { toast('⚠️ Only the owner can undo a carry forward', 'warning'); return; }
+  const cc = CIH_LAST_CARRIED;
+  document.getElementById('cf-undo-id').value = id;
+  document.getElementById('cf-undo-reason').value = '';
+  document.getElementById('cf-undo-warn').style.display = 'none';
+  CF_UNDO_CONFIRM = false;
+  const btn = document.getElementById('cf-undo-btn');
+  btn.disabled = false; btn.innerHTML = '<i class="fas fa-rotate-left"></i> Undo Carry Forward';
+  document.getElementById('cf-undo-summary').innerHTML = cc
+    ? `${fmt_money(Math.abs(cc.amount))} was carried forward${cc.target_name ? ' to <strong>' + escHtml(cc.target_name) + '</strong>' : ''}. Undoing puts it back in this session and removes it from the other one.`
+    : 'This puts the money back in this session and removes it from the session it went to.';
+  openModal('modal-cf-undo');
+}
+async function confirmUndoCarryForward() {
+  const id = parseInt(document.getElementById('cf-undo-id').value, 10);
+  const reason = document.getElementById('cf-undo-reason').value.trim();
+  if (!reason) { toast('⚠️ Please give a reason for undoing this carry forward', 'warning'); return; }
+  const btn = document.getElementById('cf-undo-btn');
+  if (btn.disabled) return;
+  btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Undoing…';
+  try {
+    await api('api/cash_in_hand.php?action=undo_carry_forward', 'POST', { transfer_id: id, reason, confirm: CF_UNDO_CONFIRM });
+    closeModal('modal-cf-undo');
+    toast('✅ Carry forward undone — the balance is back in this session', 'success');
+    renderCashInHand();
+  } catch(e) {
+    if (e.data && e.data.needs_confirm) {
+      CF_UNDO_CONFIRM = true;
+      const w = document.getElementById('cf-undo-warn');
+      w.textContent = e.message; w.style.display = 'block';
+      btn.innerHTML = '<i class="fas fa-rotate-left"></i> Undo anyway';
+    } else {
+      toast('❌ ' + e.message, 'error');
+      btn.innerHTML = '<i class="fas fa-rotate-left"></i> Undo Carry Forward';
+    }
+    btn.disabled = false;
   }
 }
 
 function openCorrectionModal() {
-  if (!SERVER.canCihDelete) { toast('⚠️ You don\'t have permission to add corrections to Cash in Hand', 'warning'); return; }
-  cihEditWithApproval('cash_in_hand_correction', 1, 'Cash in Hand — Add Correction', _openCorrectionModalReal);
+  if (!SERVER.canCihDelete) { toast('⚠️ You don\'t have permission to add corrections to the Cash Book', 'warning'); return; }
+  cihEditWithApproval('cash_in_hand_correction', 1, 'Cash Book — Add Correction', _openCorrectionModalReal);
 }
 let CIH_CORR_DIRECTION = 'add'; // 'add' or 'remove' — set via the toggle buttons
 
 function _openCorrectionModalReal() {
-  document.getElementById('cih-corr-date').value = fmt_date(new Date());
+  document.getElementById('cih-corr-date').value = cihDefaultDate();
   document.getElementById('cih-corr-amount').value = '';
   document.getElementById('cih-corr-note').value = '';
   _cihSetCorrDirection('add');
@@ -33423,8 +33614,9 @@ async function saveCihCorrection() {
   const btn = document.getElementById('cih-corr-save-btn');
   if (btn) { if (btn.disabled) return; btn.disabled = true; }
   try {
-    await api('api/cash_in_hand.php?action=correction', 'POST', payload);
+    const cr = await api('api/cash_in_hand.php?action=correction', 'POST', payload);
     toast('✅ Correction added!', 'success');
+    if (cr && cr.date_adjusted) toast(`ℹ️ Dated ${fmt_date_disp(cr.entry_date)} so it stays inside the active session`, 'info', 5000);
     closeModal('modal-cih-correction');
     consumeEditApproval();
     renderCashInHand();
@@ -33445,7 +33637,7 @@ function openCihEditTopup(id, canEdit) {
   }
   const entry = CIH_LEDGER_ROWS.find(l => Number(l.id) === Number(id));
   if (!entry) { toast('⚠️ Could not find that entry — try refreshing the page', 'warning'); return; }
-  cihEditWithApproval('cash_in_hand', id, `Cash in Hand top-up (${fmt_money(parseFloat(entry.amount)||0)})`, () => _openCihEditTopupReal(id, entry));
+  cihEditWithApproval('cash_in_hand', id, `Cash Book top-up (${fmt_money(parseFloat(entry.amount)||0)})`, () => _openCihEditTopupReal(id, entry));
 }
 function _openCihEditTopupReal(id, entry) {
   CIH_EDITING_ID = id;
@@ -33486,8 +33678,8 @@ async function refreshCashInHandDashboardWidget() {
     if (GLOBAL_DATE_ACTIVE) {
       // Same as the Cash in Hand page itself: period net (Total In − Total
       // Out) when the global filter is active, so an empty period reads ₹0.
-      const r = await api(`api/cash_in_hand.php?breakdown=1&from=${GLOBAL_DATE_FROM}&to=${GLOBAL_DATE_TO}`);
-      bal = (parseFloat(r.total_in) || 0) - (parseFloat(r.total_out) || 0);
+      const r = await api(`api/cash_in_hand.php?limit=1&from=${GLOBAL_DATE_FROM}&to=${GLOBAL_DATE_TO}`);
+      bal = r.summary ? (parseFloat(r.summary.closing) || 0) : 0;
     } else {
       const r = await api('api/cash_in_hand.php?limit=1');
       bal = parseFloat(r.balance) || 0;
@@ -33821,12 +34013,12 @@ function _renderExpTable() {
       <td>${exp.date||'—'}${exp.created_at ? `<div style="font-size:10.5px;color:var(--muted);margin-top:2px">${fmtTimeOnly(exp.created_at)}</div>` : ''}</td>
       <td><span style="padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:${pastelBg(col)};color:${col}">${exp.category||'—'}</span></td>
       <td style="font-weight:600">${exp.vendor||'—'}${exp.source === 'credit' ? `<div style="margin-top:2px"><span onclick="viewCreditEntrySource(${exp.credit_entry_id})" style="display:inline-block;font-size:9.5px;font-weight:700;color:#7B1FA2;background:#f3e5f5;padding:2px 7px;border-radius:8px;cursor:pointer" title="Click to see the originating credit entry"><i class="fas fa-hand-holding-dollar" style="font-size:8px;margin-right:3px"></i>Via Credit</span></div>` : ''}</td>
-      <td>${exp.method ? `<span style="padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:${pastelBg(methodCol)};color:${methodCol}">${escHtml(exp.method)}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
+      <td>${exp.method ? `<span style="padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:${pastelBg(methodCol)};color:${methodCol}">${escHtml(pmLabel(exp.method))}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
       <td style="font-family:var(--mono);font-weight:700;color:#C62828">${fmt_money(exp.amount||0)}</td>
       <td style="color:var(--muted);font-size:12px">${exp.notes||'—'}</td>
       <td>
         ${isLocked
-          ? `<button disabled title="${exp.source === 'credit' ? 'From a Credit entry' : 'Cash in Hand'} — delete and re-add to change this" style="padding:4px 8px;background:var(--bg);color:var(--muted);border:1px solid var(--border);border-radius:6px;font-size:11px;margin-right:4px;opacity:.55;cursor:not-allowed"><i class="fas fa-lock"></i></button>`
+          ? `<button disabled title="${exp.source === 'credit' ? 'From a Credit entry' : 'Cash Book'} — delete and re-add to change this" style="padding:4px 8px;background:var(--bg);color:var(--muted);border:1px solid var(--border);border-radius:6px;font-size:11px;margin-right:4px;opacity:.55;cursor:not-allowed"><i class="fas fa-lock"></i></button>`
           : `<button onclick="editWithApproval('expense','${exp.id}','Expense — ${escHtml((exp.vendor||'#'+exp.id).replace(/'/g,"\\'"))} (${fmt_money(exp.amount||0)})',()=>editExpense('${exp.id}'))" style="padding:4px 8px;background:var(--blue-bg);color:var(--blue);border:1px solid #90caf9;border-radius:6px;cursor:pointer;font-size:11px;margin-right:4px"><i class="fas fa-edit"></i></button>`}
         ${SERVER.canExpenseDelete
           ? `<button onclick="deleteExpense('${exp.id}')" style="padding:4px 8px;background:var(--red-bg);color:var(--red);border:1px solid #ffcdd2;border-radius:6px;cursor:pointer;font-size:11px"><i class="fas fa-trash"></i></button>`
@@ -34249,7 +34441,7 @@ function openAddExpenseModal() {
   document.getElementById('exp-edit-id').value = '';
   document.getElementById('exp-modal-title').textContent = 'Add Expense';
   document.getElementById('exp-modal-byline').textContent = ''; // no creator yet — this is a new record
-  document.getElementById('exp-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('exp-date').value = cihDefaultDate();
   document.getElementById('exp-amount').value = '';
   document.getElementById('exp-category').value = '';
   document.getElementById('exp-method').value = 'UPI';
@@ -34270,7 +34462,7 @@ function editExpense(id) {
   // not just by disabling the button, since this function could otherwise
   // still be called directly.
   if (exp.method === 'Cash in Hand' || exp.source === 'credit') {
-    toast('⚠️ This expense is linked to ' + (exp.source === 'credit' ? 'a Credit entry' : 'Cash in Hand') + ' — delete and re-add it to change anything, so the linked balance stays correct.', 'warning', 6000);
+    toast('⚠️ This expense is linked to ' + (exp.source === 'credit' ? 'a Credit entry' : 'the Cash Book') + ' — delete and re-add it to change anything, so the linked balance stays correct.', 'warning', 6000);
     return;
   }
   document.getElementById('exp-edit-id').value = id;
@@ -39122,7 +39314,7 @@ const NAV = [
   { page: 'stock-history',  re: /\bstock history\b/, label: 'Stock History' },
   { page: 'finance-report', re: /\b(finance|financial)( report)?\b|\bfinance\b/, label: 'Finance Report' },
   { page: 'credit-notes',   re: /\bcredit notes?\b/, label: 'Credit Notes' },
-  { page: 'cash-in-hand',   re: /\bcash in hand\b|\bcash book\b/, label: 'Cash in Hand' },
+  { page: 'cash-in-hand',   re: /\bcash in hand\b|\bcash book\b/, label: 'Cash Book' },
   { page: 'aging',          re: /\baging\b/, label: 'Aging Report' },
   { page: 'dashboard',      re: /\b(dashboard|home)\b/, label: 'Dashboard' },
   { page: 'create',         re: /\b(new|create|add) (an )?invoice\b/, label: 'New Invoice' },
