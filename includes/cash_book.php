@@ -33,6 +33,47 @@
 
 const CB_TYPES = ['topup', 'purchase', 'expense', 'adjustment', 'carry_forward'];
 
+// A refusal that is the USER's to read ("already forwarded", "carry forward in
+// order"), as opposed to a crash. Endpoints throw it from inside a Cash Book
+// transaction, roll back, and turn it into a normal JSON error — this avoids
+// calling exit while a lock and a transaction are still open.
+class CbUserError extends RuntimeException {
+  public int $httpStatus;
+  public array $extra;
+  public function __construct(string $message, int $httpStatus = 400, array $extra = []) {
+    parent::__construct($message);
+    $this->httpStatus = $httpStatus;
+    $this->extra = $extra;
+  }
+}
+
+// ── SQL rules for telling kinds of rows apart ─────────────────────
+// A Carry Forward writes two "legs" (reference_type carry_out / carry_in).
+// Rows written by the OLD single-entry carry forward use 'carry_forward'.
+// Legs are movements BETWEEN sessions, not receipts or payments, so reports
+// leave them out of "money in / money out".
+function cbSqlCarryLeg(string $a = ''): string {
+  return "COALESCE({$a}reference_type,'') IN ('carry_in','carry_out','carry_forward')";
+}
+// A refund: the reversal posted when a purchase payment / expense is deleted.
+// Includes the OLD style (reference_type 'adjustment' + a "Reversal: …" note)
+// so entries made before the fix are recognised too.
+function cbSqlRefund(string $a = ''): string {
+  return "({$a}type = 'adjustment' AND (COALESCE({$a}reference_type,'') IN ('purchase_payment','purchase','expense')"
+       . " OR (COALESCE({$a}reference_type,'') = 'adjustment' AND ({$a}note LIKE 'Reversal: Purchase%' OR {$a}note LIKE 'Reversal: Expense%'))))";
+}
+function cbSqlPurchaseRow(string $a = ''): string {
+  return "({$a}type = 'purchase' OR ({$a}type = 'adjustment' AND (COALESCE({$a}reference_type,'') IN ('purchase_payment','purchase')"
+       . " OR (COALESCE({$a}reference_type,'') = 'adjustment' AND {$a}note LIKE 'Reversal: Purchase%'))))";
+}
+function cbSqlExpenseRow(string $a = ''): string {
+  return "({$a}type = 'expense' OR ({$a}type = 'adjustment' AND (COALESCE({$a}reference_type,'') = 'expense'"
+       . " OR (COALESCE({$a}reference_type,'') = 'adjustment' AND {$a}note LIKE 'Reversal: Expense%'))))";
+}
+function cbSqlCorrectionRow(string $a = ''): string {
+  return "({$a}type = 'adjustment' AND COALESCE({$a}reference_type,'') = 'adjustment' AND {$a}note LIKE 'Correction:%')";
+}
+
 // ── Schema ────────────────────────────────────────────────────────
 function cbEnsureSchema(PDO $db): void {
   static $done = false;
@@ -71,6 +112,35 @@ function cbEnsureSchema(PDO $db): void {
     if (!in_array('source_end_date', $cols, true)) $db->exec("ALTER TABLE `cash_in_hand_ledger` ADD COLUMN `source_end_date` DATE NULL");
     if (!in_array('transfer_id', $cols, true))     $db->exec("ALTER TABLE `cash_in_hand_ledger` ADD COLUMN `transfer_id` INT UNSIGNED NULL");
   } catch (Throwable $e) { error_log('cbEnsureSchema columns: ' . $e->getMessage()); }
+
+  // One row per Carry Forward. The two ledger entries it created are tied to
+  // it through cash_in_hand_ledger.transfer_id, so it can be shown on the
+  // session ("Already forwarded"), and reversed as a unit by the owner.
+  // Sessions are identified by their saved preset id AND dates (a session's
+  // dates can be edited later; the transfer keeps the dates it really used).
+  $db->exec("CREATE TABLE IF NOT EXISTS `cash_book_transfers` (
+    `id`               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `source_preset_id` VARCHAR(40)  NULL,
+    `source_name`      VARCHAR(120) NULL,
+    `source_from`      DATE NULL,
+    `source_to`        DATE NOT NULL,
+    `target_preset_id` VARCHAR(40)  NULL,
+    `target_name`      VARCHAR(120) NULL,
+    `target_from`      DATE NOT NULL,
+    `target_to`        DATE NULL,
+    `amount`           DECIMAL(12,2) NOT NULL DEFAULT 0 COMMENT 'signed: negative = a shortfall was carried',
+    `out_entry_id`     INT UNSIGNED NULL,
+    `in_entry_id`      INT UNSIGNED NULL,
+    `status`           ENUM('active','reversed') NOT NULL DEFAULT 'active',
+    `created_by`       INT UNSIGNED NULL,
+    `created_at`       DATETIME NOT NULL,
+    `reversed_by`      INT UNSIGNED NULL,
+    `reversed_at`      DATETIME NULL,
+    `reverse_reason`   VARCHAR(255) NULL,
+    PRIMARY KEY (`id`),
+    INDEX `idx_cbt_source` (`source_to`, `status`),
+    INDEX `idx_cbt_target` (`target_from`, `status`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
   $done = true;
 }
@@ -165,30 +235,73 @@ function cbDateOnly($v): string {
 }
 
 // ── Session placement ─────────────────────────────────────────────
-// A session in this app is the owner-set Period (Settings → Date Range),
-// stored tenant-wide in the settings table as global_date_active /
-// global_date_from / global_date_to — the SAME keys the whole UI filters by.
-// Returns ['from' => 'Y-m-d', 'to' => 'Y-m-d'] while a period is switched on
-// and valid, otherwise null. Read server-side so every caller gets the same
-// answer and the browser can't send a different one.
-function cbActiveSession(PDO $db): ?array {
+// A session in this app is a Date Range preset (Settings → Date Range
+// Presets). The ACTIVE one is stored tenant-wide in the settings table as
+// global_date_active / global_date_from / global_date_to / active_preset_id —
+// the SAME keys the whole UI filters by. Read server-side so every caller gets
+// the same answer and the browser can't send a different one.
+function cbSettingGet(PDO $db, string $key): string {
   try {
-    $get = function (string $key) use ($db): string {
-      if (function_exists('getSetting')) return (string)getSetting($key, '');
-      $s = $db->prepare('SELECT value FROM settings WHERE `key` = ?');
-      $s->execute([$key]);
-      $v = $s->fetchColumn();
-      return $v === false ? '' : (string)$v;
-    };
-    if ($get('global_date_active') !== '1') return null;
-    $from = $get('global_date_from');
-    $to   = $get('global_date_to');
-    $re   = '/^\d{4}-\d{2}-\d{2}$/';
-    if (!preg_match($re, $from) || !preg_match($re, $to) || $from > $to) return null; // incomplete range — same rule the UI uses
-    return ['from' => $from, 'to' => $to];
+    if (function_exists('getSetting')) return (string)getSetting($key, '');
+    $s = $db->prepare('SELECT value FROM settings WHERE `key` = ?');
+    $s->execute([$key]);
+    $v = $s->fetchColumn();
+    return $v === false ? '' : (string)$v;
   } catch (Throwable $e) {
-    return null;
+    return '';
   }
+}
+
+// ['from' => 'Y-m-d', 'to' => 'Y-m-d'] while a period is switched on and
+// valid, otherwise null.
+function cbActiveSession(PDO $db): ?array {
+  if (cbSettingGet($db, 'global_date_active') !== '1') return null;
+  $from = cbSettingGet($db, 'global_date_from');
+  $to   = cbSettingGet($db, 'global_date_to');
+  $re   = '/^\d{4}-\d{2}-\d{2}$/';
+  if (!preg_match($re, $from) || !preg_match($re, $to) || $from > $to) return null; // incomplete range — same rule the UI uses
+  return ['from' => $from, 'to' => $to];
+}
+
+// Every saved session: [['id','name','from','to'], …], oldest first.
+// Anything with a missing or backwards date is ignored.
+function cbPresets(PDO $db): array {
+  $raw = json_decode(cbSettingGet($db, 'date_range_presets') ?: '[]', true);
+  $out = [];
+  if (is_array($raw)) {
+    $re = '/^\d{4}-\d{2}-\d{2}$/';
+    foreach ($raw as $p) {
+      if (!is_array($p)) continue;
+      $from = (string)($p['from'] ?? ''); $to = (string)($p['to'] ?? '');
+      if (!preg_match($re, $from) || !preg_match($re, $to) || $from > $to) continue;
+      $out[] = ['id' => (string)($p['id'] ?? ''), 'name' => (string)($p['name'] ?? ''), 'from' => $from, 'to' => $to];
+    }
+  }
+  usort($out, fn($x, $y) => strcmp($x['to'], $y['to']) ?: strcmp($x['from'], $y['from']));
+  return $out;
+}
+
+// The session money is being carried INTO: the active one, with its saved
+// name when it is a preset. null when no session is active.
+function cbTargetSession(PDO $db): ?array {
+  $act = cbActiveSession($db);
+  if ($act === null) return null;
+  $id = cbSettingGet($db, 'active_preset_id');
+  $name = ''; 
+  foreach (cbPresets($db) as $p) {
+    if (($id !== '' && $p['id'] === $id) || ($p['from'] === $act['from'] && $p['to'] === $act['to'])) { $name = $p['name']; $id = $p['id']; break; }
+  }
+  return ['id' => $id, 'name' => $name !== '' ? $name : 'current session', 'from' => $act['from'], 'to' => $act['to']];
+}
+
+// Everything up to and including $date, all-time — a session's closing
+// balance. Correct as a closing balance because every earlier session that was
+// carried forward nets to ₹0 at its own end date (see the paired entries).
+function cbBalanceAsOf(PDO $db, string $date): float {
+  $s = $db->prepare("SELECT COALESCE(SUM(CASE WHEN direction='in' THEN amount ELSE -amount END),0)
+                       FROM cash_in_hand_ledger WHERE entry_date <= ?");
+  $s->execute([$date]);
+  return round((float)$s->fetchColumn(), 2);
 }
 
 /**
@@ -287,15 +400,64 @@ function cbNetFor(PDO $db, string $refType, int $refId): float {
   return round((float)$stmt->fetchColumn(), 2);
 }
 
-// The latest date a Carry Forward has already closed. A reversal that
-// would land on or before it must NOT be dated there (that would change a
-// session whose balance was already moved on), so it is dated today.
+// ── Carry-forward facts (shared by every endpoint) ───────────────
+// Runs a query that LEFT JOINs users, falling back to one without the join if
+// this database has no users table. Returns the first row or null.
+function _cbRowWithUser(PDO $db, string $selectSql, string $fromSql, array $params): ?array {
+  try {
+    $st = $db->prepare($selectSql . ", u.name AS by_name " . $fromSql);
+    $st->execute($params);
+  } catch (Throwable $e) {
+    $st = $db->prepare($selectSql . ", NULL AS by_name " . preg_replace('/LEFT JOIN users u ON \\S+\\s*=\\s*\\S+/i', '', $fromSql));
+    $st->execute($params);
+  }
+  $r = $st->fetch();
+  return $r ?: null;
+}
+
+/**
+ * Was the session that ENDS on $sourceTo already carried forward?
+ * Returns null when not, otherwise:
+ *   ['transfer_id' => int|null, 'legacy' => bool, 'amount' => float (always positive),
+ *    'when' => datetime, 'by_name' => ?string, 'target_name' => ?string, 'target_from' => ?string]
+ * An UNDONE (reversed) transfer does not count. 'legacy' = a carry forward made
+ * before transfers existed (a single ledger row, no transfer record).
+ */
+function cbForwardedInfo(PDO $db, string $sourceTo): ?array {
+  try {
+    $t = _cbRowWithUser($db,
+      "SELECT t.id, t.amount, t.created_at, t.target_name, t.target_from",
+      "FROM cash_book_transfers t LEFT JOIN users u ON u.id = t.created_by
+        WHERE t.source_to = ? AND t.status = 'active' ORDER BY t.id DESC LIMIT 1", [$sourceTo]);
+    if ($t) return ['transfer_id' => (int)$t['id'], 'legacy' => false, 'amount' => abs((float)$t['amount']),
+      'when' => $t['created_at'], 'by_name' => $t['by_name'], 'target_name' => $t['target_name'], 'target_from' => $t['target_from']];
+
+    $l = _cbRowWithUser($db,
+      "SELECT l.amount, l.created_at, l.entry_date",
+      "FROM cash_in_hand_ledger l LEFT JOIN users u ON u.id = l.created_by
+        WHERE l.type = 'carry_forward' AND l.transfer_id IS NULL AND l.source_end_date = ? LIMIT 1", [$sourceTo]);
+    if ($l) return ['transfer_id' => null, 'legacy' => true, 'amount' => abs((float)$l['amount']),
+      'when' => $l['created_at'], 'by_name' => $l['by_name'], 'target_name' => null, 'target_from' => $l['entry_date']];
+  } catch (Throwable $e) { /* tables missing — treat as not forwarded */ }
+  return null;
+}
+
+// The latest session end date that has been carried forward (and not undone).
+// A reversal that would land on or before it must NOT be dated there (that
+// would change a session whose balance was already moved on), so it is dated
+// today instead.
 function cbClosedThrough(PDO $db): ?string {
+  $best = null;
+  try {
+    $d = $db->query("SELECT MAX(source_to) FROM cash_book_transfers WHERE status = 'active'")->fetchColumn();
+    if ($d) $best = $d;
+  } catch (Throwable $e) { }
   try {
     $d = $db->query("SELECT MAX(source_end_date) FROM cash_in_hand_ledger
-                      WHERE type = 'carry_forward' AND source_end_date IS NOT NULL")->fetchColumn();
-    return $d ?: null;
-  } catch (Throwable $e) { return null; }
+                      WHERE type = 'carry_forward' AND transfer_id IS NULL AND source_end_date IS NOT NULL")->fetchColumn();
+    if ($d && ($best === null || $d > $best)) $best = $d;
+  } catch (Throwable $e) { }
+  return $best;
 }
 
 /**
@@ -338,7 +500,7 @@ function cbReverse(PDO $db, string $refType, int $refId, string $note, ?int $use
 // Returns an error message when the session ending $sessionToDate has
 // already been carried forward AND the strict restriction is on; null
 // when the action is allowed. Fails OPEN on any error — a missing table
-// must never stop someone saving a purchase.
+// must never stop someone saving a purchase. An undone transfer unlocks it.
 function cbSessionLockMessage(PDO $db, ?string $sessionToDate, string $what = 'this entry'): ?string {
   if (!$sessionToDate) return null;
   try {
@@ -346,22 +508,9 @@ function cbSessionLockMessage(PDO $db, ?string $sessionToDate, string $what = 't
     if ($setting !== '1') return null;
   } catch (Throwable $e) { return null; }
 
-  try {
-    $sql = "SELECT l.amount, l.created_at, %s AS by_name FROM cash_in_hand_ledger l %s
-             WHERE l.type = 'carry_forward' AND l.source_end_date = ? LIMIT 1";
-    try {
-      $stmt = $db->prepare(sprintf($sql, 'u.name', 'LEFT JOIN users u ON u.id = l.created_by'));
-      $stmt->execute([$sessionToDate]);
-    } catch (Throwable $e) {
-      $stmt = $db->prepare(sprintf($sql, 'NULL', ''));  // no users table in this DB
-      $stmt->execute([$sessionToDate]);
-    }
-    $row = $stmt->fetch();
-    if (!$row) return null;
-    return 'This session\'s Cash Book balance (₹' . number_format((float)$row['amount'], 2) . ') was already carried forward on '
-      . date('d-m-Y', strtotime($row['created_at'])) . ' by ' . ($row['by_name'] ?: 'someone')
-      . '. Turn off the restriction in Settings if ' . $what . ' genuinely needs to draw from it.';
-  } catch (Throwable $e) {
-    return null;
-  }
+  $f = cbForwardedInfo($db, $sessionToDate);
+  if (!$f) return null;
+  return 'This session\'s Cash Book balance (₹' . number_format($f['amount'], 2) . ') was already carried forward on '
+    . date('d-m-Y', strtotime($f['when'])) . ' by ' . ($f['by_name'] ?: 'someone')
+    . '. Turn off the restriction in Settings if ' . $what . ' genuinely needs to draw from it.';
 }

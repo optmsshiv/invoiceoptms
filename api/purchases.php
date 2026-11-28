@@ -475,6 +475,16 @@ switch ($method) {
     $gstAmount = $gstApplicable ? round($taxable * $gstPct / 100, 2) : 0;
     $total = round($taxable + $gstAmount, 2);
 
+    // Never record more as paid than the bill itself. A typo (₹6,000 typed for
+    // a ₹600 bill) used to go straight through: the purchase showed "Paid"
+    // with Outstanding ₹0.00, and the Cash Book was charged the full ₹6,000.
+    // Checked BEFORE anything is saved, using the server-computed total.
+    $paidAtCreate = round((float)($d['amount_paid'] ?? 0), 2);
+    if ($paidAtCreate > $total + 0.01) {
+      jsonResponse(['error' => 'Amount paid (₹' . number_format($paidAtCreate, 2) . ') is more than the bill total (₹'
+        . number_format($total, 2) . '). Please correct the amount.'], 400);
+    }
+
     $attachmentPath = saveAttachment($d['attachment'] ?? null);
     $kantaSlipPath  = saveAttachment($d['kanta_slip'] ?? null);
 

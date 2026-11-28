@@ -157,6 +157,16 @@ try {
             $grandTotal   = (float)$purchase['total'];
             $remainingAmt = max(0, round($grandTotal - $prevPaid - $amount, 2));
 
+            // A payment can't be more than what is still due. Before, nothing
+            // stopped it: the purchase just showed "Paid" with Outstanding
+            // ₹0.00 and the extra went unnoticed.
+            $stillDue = round($grandTotal - $prevPaid, 2);
+            if ($amount > $stillDue + 0.01) {
+                jsonResponse(['error' => $stillDue <= 0.009
+                    ? 'This purchase is already fully paid.'
+                    : 'This payment (₹' . number_format($amount, 2) . ') is more than the ₹' . number_format($stillDue, 2) . ' still due on this purchase.'], 400);
+            }
+
             $payMethod = (string)($d['method'] ?? '');
             $isCash    = ($payMethod === 'Cash in Hand');
             $payDate   = nullIfEmpty($d['payment_date'] ?? null) ?? date('Y-m-d H:i:s');
