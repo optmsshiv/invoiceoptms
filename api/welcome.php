@@ -33,45 +33,28 @@ header('Content-Type: application/json');
 // ── Default wording (editable in Settings). Tags: {client_name} {company_name}
 //    {company_phone} {company_email} {upi} ───────────────────────────────────
 function welDefaults(): array {
-    return [
-        'subject' => 'Welcome to {company_name}',
-        'service' =>
+    $text =
 "Dear {client_name},
 
 Welcome to {company_name}! We are delighted to have you on board and thank you for choosing us.
 
-Here is what you can expect from us:
- • Clear, itemised invoices for every service we deliver
- • Prompt support whenever you need us
- • Timely reminders and payment receipts, so you always know where you stand
-
-Payments: {upi}
+From now on we will share your invoices, payment reminders and receipts with you here on WhatsApp and email.
 
 If you have any questions about your account, services or billing, call us on {company_phone} or write to {company_email} — we are always happy to help.
 
-We look forward to a long and successful partnership.
-
 Warm regards,
-{company_name}",
-        'product' =>
-"Dear {client_name},
+{company_name}";
+    return ['subject' => 'Welcome to {company_name}', 'service' => $text, 'product' => $text];
+}
 
-Welcome to {company_name}! Thank you for choosing us as your supplier — we are pleased to have you as a customer.
-
-Here is what you can expect from us:
- • Quality products, delivered on time
- • Clear invoices and statements for every order
- • Timely reminders and payment receipts, so you always know where you stand
-
-Payments: {upi}
-
-For orders, queries or billing help, call us on {company_phone} or write to {company_email}.
-
-We look forward to serving you for a long time.
-
-Warm regards,
-{company_name}",
-    ];
+/** https URL of the welcome picture: the one saved in settings, else festival-img/welcome.png next to the app */
+function welImageUrl(array $cfg): string {
+    $u = trim((string)($cfg['welcome_image'] ?? ''));
+    if ($u !== '') return $u;
+    $host = $_SERVER['HTTP_HOST'] ?? '';
+    if ($host === '') return '';
+    $base = rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/api/welcome.php'))), '/');
+    return 'https://' . $host . $base . '/festival-img/welcome.png';
 }
 
 function welCfg(PDO $db): array {
@@ -124,8 +107,9 @@ function welLog(PDO $db, int $cid, string $channel, string $status, string $deta
     } catch (Throwable $e) { error_log('welLog: ' . $e->getMessage()); }
 }
 
-function welHtml(string $body, string $company): string {
+function welHtml(string $body, string $company, string $image = ''): string {
     $b = nl2br(htmlspecialchars($body, ENT_QUOTES, 'UTF-8'));
+    $img = $image !== '' ? '<img src="' . htmlspecialchars($image, ENT_QUOTES, 'UTF-8') . '" alt="Welcome" style="display:block;width:100%;height:auto">' : '';
     $c = htmlspecialchars($company, ENT_QUOTES, 'UTF-8');
     return <<<HTML
 <html><head><style>
@@ -137,6 +121,7 @@ body{font-family:Arial,sans-serif;background:#f5f5f5;padding:20px;margin:0}
 </style></head><body>
 <div class="wrap">
   <div class="hdr">🙏 Welcome to {$c}</div>
+  {$img}
   <div class="bdy">{$b}</div>
   <div class="ftr">Sent via Invoice Manager</div>
 </div>
@@ -185,16 +170,18 @@ function welSendEmail(array $smtp, string $to, string $toName, string $subject, 
     return [$ok, $ok ? '' : 'mail() failed'];
 }
 
-function welSendWA(string $token, string $pid, string $toPhone, string $tpl, string $lang, array $params): array {
+function welSendWA(string $token, string $pid, string $toPhone, string $tpl, string $lang, array $params, string $headerImage = ''): array {
     $phone = preg_replace('/\D/', '', $toPhone);
     if (strlen($phone) === 10) $phone = '91' . $phone;
     if (strlen($phone) < 10) return [false, 'Invalid phone number'];
     $langMap = ['en' => 'en_US', 'en_us' => 'en_US', 'en_gb' => 'en_GB'];
     $lang = $langMap[strtolower($lang)] ?? $lang;
+    $components = [];
+    if ($headerImage !== '') $components[] = ['type' => 'header', 'parameters' => [['type' => 'image', 'image' => ['link' => $headerImage]]]];
+    $components[] = ['type' => 'body', 'parameters' => array_map(fn($p) => ['type' => 'text', 'text' => (string)$p], $params)];
     $payload = json_encode([
         'messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $phone, 'type' => 'template',
-        'template' => ['name' => $tpl, 'language' => ['code' => $lang],
-                       'components' => [['type' => 'body', 'parameters' => array_map(fn($p) => ['type' => 'text', 'text' => (string)$p], $params)]]],
+        'template' => ['name' => $tpl, 'language' => ['code' => $lang], 'components' => $components],
     ], JSON_UNESCAPED_UNICODE);
     $ch = curl_init("https://graph.facebook.com/v22.0/{$pid}/messages");
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_POSTFIELDS => $payload, CURLOPT_TIMEOUT => 15,
@@ -231,6 +218,8 @@ try {
             'body_product'=> $cfg['welcome_body_product']  ?? '',
             'wa_template' => $cfg['wa_tpl_name_welcome']   ?? '',
             'wa_lang'     => $cfg['wa_tpl_lang_welcome']   ?? 'en_US',
+            'image'       => $cfg['welcome_image'] ?? '',
+            'image_default' => welImageUrl(array_merge($cfg, ['welcome_image' => ''])),
             'business'    => welBizKey($cfg),
             'defaults'    => ['subject' => $d['subject'], 'service' => $d['service'], 'product' => $d['product']],
             'can_edit'    => $canSettings,
@@ -245,6 +234,11 @@ try {
         if ($tpl !== '' && !preg_match('/^[a-z0-9_]+$/', $tpl)) {
             jsonResponse(['success' => false, 'error' => 'WhatsApp template name can only have lowercase letters, digits and underscores.'], 400);
         }
+        $img = trim((string)($body['image'] ?? ''));
+        if ($img !== '' && !preg_match('#^https://#i', $img)) {
+            jsonResponse(['success' => false, 'error' => 'The welcome picture link must start with https://'], 400);
+        }
+        welSetSetting($db, 'welcome_image', $img);
         welSetSetting($db, 'welcome_auto', !empty($body['auto']) ? '1' : '0');
         welSetSetting($db, 'welcome_email_subject', mb_substr(trim((string)($body['subject'] ?? '')), 0, 200));
         welSetSetting($db, 'welcome_body_service', (string)($body['body_service'] ?? ''));
@@ -286,6 +280,7 @@ try {
         $def  = welDefaults();
         $company = $cfg['company_name'] ?? '';
         $upiRaw  = trim((string)($cfg['company_upi'] ?? ''));
+        $imageUrl = welImageUrl($cfg);
         $vars = [
             'client_name'   => $c['name'],
             'company_name'  => $company,
@@ -305,10 +300,11 @@ try {
             } elseif ($phone === '')                { $result['whatsapp']['reason'] = 'No WhatsApp / phone number on file'; }
             elseif (!$token || !$pid)               { $result['whatsapp']['reason'] = 'WhatsApp Business API is not set up'; }
             elseif ($tplName === '')                { $result['whatsapp']['reason'] = 'No "Client Welcome" WhatsApp template name saved yet'; }
+            elseif (!preg_match('#^https://#i', $imageUrl)) { $result['whatsapp']['reason'] = 'The welcome picture needs an https link (set it in Client Welcome Message settings)'; }
             else {
-                // {{1}} client name  {{2}} company  {{3}} company phone  {{4}} payment details
-                $params = [$c['name'], $company ?: 'us', ($cfg['company_phone'] ?? '') ?: '-', $vars['upi']];
-                [$ok, $err] = welSendWA($token, $pid, $phone, $tplName, $cfg['wa_tpl_lang_welcome'] ?? 'en_US', $params);
+                // Template has an IMAGE header. Body: {{1}} client name  {{2}} firm  {{3}} mobile  {{4}} email
+                $params = [$c['name'], $company ?: 'us', ($cfg['company_phone'] ?? '') ?: '-', ($cfg['company_email'] ?? '') ?: '-'];
+                [$ok, $err] = welSendWA($token, $pid, $phone, $tplName, $cfg['wa_tpl_lang_welcome'] ?? 'en_US', $params, $imageUrl);
                 $result['whatsapp'] = $ok ? ['status' => 'sent', 'reason' => ''] : ['status' => 'failed', 'reason' => $err];
                 welLog($db, $cid, 'whatsapp', $ok ? 'sent' : 'failed', $ok ? $tplName : $err, $by);
                 try {   // also visible in the WhatsApp message log
@@ -329,7 +325,7 @@ try {
                 $text = trim((string)($cfg['welcome_body_' . $biz] ?? '')) ?: $def[$biz];
                 $subj = trim((string)($cfg['welcome_email_subject'] ?? '')) ?: $def['subject'];
                 $subject = welReplace($subj, $vars);
-                $html = welHtml(welReplace($text, $vars), $company);
+                $html = welHtml(welReplace($text, $vars), $company, preg_match('#^https://#i', $imageUrl) ? $imageUrl : '');
                 [$ok, $err] = welSendEmail($smtp, $email, $c['name'], $subject, $html);
                 $result['email'] = $ok ? ['status' => 'sent', 'reason' => ''] : ['status' => 'failed', 'reason' => $err];
                 welLog($db, $cid, 'email', $ok ? 'sent' : 'failed', $ok ? $subject : $err, $by);

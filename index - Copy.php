@@ -2064,7 +2064,7 @@ const SERVER = {
     <?php endif; ?>
     <?php if ($perms['menu.cash_in_hand'] ?? true): ?>
     <a class="nav-item" data-page="cash-in-hand" onclick="showPage('cash-in-hand',this)">
-      <i class="fas fa-hand-holding-dollar"></i><span>Cash in Hand</span>
+      <i class="fas fa-hand-holding-dollar"></i><span>Cash Book</span>
     </a>
     <?php endif; ?>
     <?php if ($perms['menu.tax'] ?? true): ?>
@@ -2671,22 +2671,26 @@ const SERVER = {
           <!-- Invoice Meta -->
           <div class="form-section">
             <div class="fs-title"><i class="fas fa-hashtag"></i> Invoice Details</div>
-            <div class="form-grid g3">
-              <div class="field" id="pne-field-fssai_license"><label id="pne-label-fssai_license">Invoice #</label><input id="f-num" value="" placeholder="Auto-generated" oninput="livePreview()"></div>
-              <div class="field"><label>Service Type</label>
-                <select id="f-service" onchange="onServiceSelect(this.value);livePreview()" style="margin-bottom:5px">
-                  <option value="">-- Select from your services --</option>
-                </select>
-                <input id="f-service-custom" placeholder="Or type a custom service description…" oninput="syncServiceText(this.value);livePreview()" style="font-size:12.5px">
+            <div class="invd-grid">
+              <div class="field c4" id="pne-field-fssai_license"><label id="pne-label-fssai_license">Invoice #</label><input id="f-num" value="" placeholder="Auto-generated" oninput="livePreview()"></div>
+              <div class="field c4"><label>Issue Date</label><input type="date" id="f-date" oninput="updateDueFromIssue();livePreview()"></div>
+              <div class="field c4"><label>Due Date</label><input type="date" id="f-due" oninput="livePreview()"></div>
+
+              <div class="field c8"><label>Service Type</label>
+                <div class="svc-pair">
+                  <select id="f-service" onchange="onServiceSelect(this.value);livePreview()">
+                    <option value="">-- Select from your services --</option>
+                  </select>
+                  <input id="f-service-custom" placeholder="…or type a custom service description" oninput="syncServiceText(this.value);livePreview()">
+                </div>
               </div>
-              <div class="field"><label>Issue Date</label><input type="date" id="f-date" oninput="updateDueFromIssue();livePreview()"></div>
-              <div class="field"><label>Due Date</label><input type="date" id="f-due" oninput="livePreview()"></div>
-              <div class="field"><label>Currency</label>
+              <div class="field c4"><label>Currency</label>
                 <select id="f-currency" onchange="livePreview()">
                   <option value="₹">INR (₹)</option><option value="$">USD ($)</option><option value="€">EUR (€)</option>
                 </select>
               </div>
-              <div class="field"><label>PDF Template</label>
+
+              <div class="field c4"><label>PDF Template</label>
                 <select id="f-template" onchange="syncThemePicker();livePreview()">
                   <option value="2">Colorful Matte</option>
                   <option value="A">Clean Minimal</option>
@@ -2695,15 +2699,14 @@ const SERVER = {
                   <option value="F">Formal Letterhead</option>
                 </select>
               </div>
-            </div>
-            <div style="margin-top:14px">
-              <label style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;display:block;margin-bottom:8px">Payment Status</label>
-              <div class="status-toggle-row">
-                <label class="status-radio"><input type="radio" name="inv-status" value="Draft" checked onchange="livePreview()"><span class="sr-pill draft">Draft</span></label>
-                <label class="status-radio"><input type="radio" name="inv-status" value="Estimate" onchange="onStatusChange('Estimate');livePreview()"><span class="sr-pill estimate">📋 Estimate</span></label>
-                <label class="status-radio"><input type="radio" name="inv-status" value="Pending" onchange="onStatusChange('Pending');livePreview()"><span class="sr-pill pending">Pending</span></label>
-                <label class="status-radio"><input type="radio" name="inv-status" value="Paid" onchange="livePreview()"><span class="sr-pill paid">Paid</span></label>
-                <label class="status-radio"><input type="radio" name="inv-status" value="Overdue" onchange="livePreview()"><span class="sr-pill overdue">Overdue</span></label>
+              <div class="field c8"><label>Payment Status</label>
+                <div class="status-toggle-row">
+                  <label class="status-radio"><input type="radio" name="inv-status" value="Draft" checked onchange="livePreview()"><span class="sr-pill draft">Draft</span></label>
+                  <label class="status-radio"><input type="radio" name="inv-status" value="Estimate" onchange="onStatusChange('Estimate');livePreview()"><span class="sr-pill estimate">📋 Estimate</span></label>
+                  <label class="status-radio"><input type="radio" name="inv-status" value="Pending" onchange="onStatusChange('Pending');livePreview()"><span class="sr-pill pending">Pending</span></label>
+                  <label class="status-radio"><input type="radio" name="inv-status" value="Paid" onchange="livePreview()"><span class="sr-pill paid">Paid</span></label>
+                  <label class="status-radio"><input type="radio" name="inv-status" value="Overdue" onchange="livePreview()"><span class="sr-pill overdue">Overdue</span></label>
+                </div>
               </div>
             </div>
           </div>
@@ -3647,7 +3650,7 @@ const SERVER = {
             <div class="pne-card-head"><span class="pne-num"><i class="fas fa-file-invoice"></i></span> Purchase Information</div>
             <div class="pne-grid4">
               <div class="field"><label>Purchase No. *</label><input id="pn-no" placeholder="Auto-generated"></div>
-              <div class="field"><label>Purchase Date *</label><input type="date" id="pn-date"></div>
+              <div class="field"><label>Purchase Date *</label><input type="date" id="pn-date" onchange="pneOnPurchaseDateChange()"></div>
               <div class="field"><label>Supplier Type *</label>
                 <input id="pn-suppliertype" list="supplier-type-options" placeholder="Type or pick a supplier type…" onchange="onSupplierTypeChange()" oninput="onSupplierTypeChange()">
                 <datalist id="supplier-type-options"></datalist>
@@ -3897,7 +3900,7 @@ const SERVER = {
 
               <div id="pn-paidfields-wrap">
                 <div class="field"><label>Payment Mode</label>
-                  <select id="pn-paymode" onchange="togglePNESplitPayment();checkCihRestrictionBanner('pn-paymode', 'pn-cih-banner')"><option>Cash</option><option>Bank Transfer</option><option>UPI</option><option>Cheque</option><option value="Cash in Hand">Cash in Hand</option><option value="Split Payment">Split Payment</option></select>
+                  <select id="pn-paymode" onchange="togglePNESplitPayment();checkCihRestrictionBanner('pn-paymode', 'pn-cih-banner')"><option>Cash</option><option>Bank Transfer</option><option>UPI</option><option>Cheque</option><option value="Cash in Hand">Cash Book</option><option value="Split Payment">Split Payment</option></select>
                   <div id="pn-cih-banner" style="display:none;font-size:11.5px;font-weight:600;color:#E65100;background:#FFF3E0;border:1px solid #FFCC80;border-radius:8px;padding:8px 12px;margin-top:8px"></div>
                 </div>
                 <div id="pne-split-panel" style="display:none">
@@ -3913,7 +3916,7 @@ const SERVER = {
                   </div>
                 </div>
                 <div class="field"><label>Transaction No.</label><input id="pn-transactionno" placeholder="—"></div>
-                <div class="field"><label>Payment Date</label><input type="date" id="pn-paydate"></div>
+                <div class="field"><label>Payment Date</label><input type="date" id="pn-paydate" onchange="pneOnPayDateChange()"></div>
               </div>
             </div>
           </div>
@@ -6097,7 +6100,7 @@ const SERVER = {
           </div>
           <div class="field"><label>Payment For *</label><input id="mp-paymentfor" placeholder="e.g. Transport Charges - May 2024"></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div class="field"><label>Payment Mode *</label><select id="mp-mode"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>NEFT</option><option>RTGS</option><option>Cheque</option><option value="Cash in Hand">Cash in Hand</option></select></div>
+            <div class="field"><label>Payment Mode *</label><select id="mp-mode"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>NEFT</option><option>RTGS</option><option>Cheque</option><option value="Cash in Hand">Cash Book</option></select></div>
             <div class="field"><label>Amount (₹) *</label><input type="number" id="mp-amount" min="0" step="0.01"></div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -6123,8 +6126,8 @@ const SERVER = {
               <i class="fas fa-hand-holding-dollar" style="color:#fff;font-size:19px"></i>
             </div>
             <div>
-              <div style="color:#fff;font-size:16px;font-weight:700">Add Funds</div>
-              <div style="color:rgba(255,255,255,.8);font-size:12px">Cash in Hand — top up the shared fund</div>
+              <div style="color:#fff;font-size:16px;font-weight:700">Add Cash</div>
+              <div style="color:rgba(255,255,255,.8);font-size:12px">Cash Book — add cash to the shared fund</div>
             </div>
           </div>
         </div>
@@ -6167,24 +6170,80 @@ const SERVER = {
           </div>
         </div>
         <div class="modal-body" style="padding:22px 24px">
-          <div class="field">
-            <label><i class="fas fa-calendar-days" style="font-size:11px;color:var(--muted)"></i> Carry forward from</label>
+          <div id="cf-none" style="display:none;font-size:13px;color:var(--text);background:var(--bg);border:1px dashed var(--border);border-radius:10px;padding:16px 14px;text-align:center"></div>
+          <div class="field" id="cf-field">
+            <label><i class="fas fa-calendar-days" style="font-size:11px;color:var(--muted)"></i> Carry forward from <span style="font-weight:400;color:var(--muted)">(earlier sessions only)</span></label>
             <select id="cf-source-session" onchange="onCarryForwardSourceChange()">
               <option value="">— Select a session —</option>
             </select>
           </div>
+          <div id="cf-reasons" style="display:none;font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.6"></div>
           <div id="cf-preview" style="display:none;background:var(--bg);border-radius:10px;padding:14px 16px;margin-top:14px;text-align:center">
             <div style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Closing Balance</div>
             <div style="font-size:24px;font-weight:800;margin-top:4px" id="cf-preview-amount">₹0.00</div>
             <div style="font-size:11px;color:var(--muted);margin-top:4px" id="cf-preview-date"></div>
           </div>
           <div id="cf-target-note" style="font-size:11.5px;color:var(--muted);margin-top:14px;padding:10px 12px;background:#FFF4E0;border:1px solid #FFD9A0;border-radius:8px">
-            <i class="fas fa-circle-info" style="color:#9A6700"></i> This will be recorded as a real ledger entry dated at the start of your currently active session (<strong id="cf-target-name">—</strong>), not just a display change.
+            <i class="fas fa-circle-info" style="color:#9A6700"></i> The balance leaves the earlier session (it will show ₹0 there) and arrives in <strong id="cf-target-name">—</strong> on its first day, as two linked Cash Book entries. The owner can undo it later.
           </div>
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline" onclick="closeModal('modal-carryforward')">Cancel</button>
           <button class="btn btn-primary" id="cf-confirm-btn" onclick="confirmCarryForward()" style="background:#1565C0;border-color:#1565C0" disabled><i class="fas fa-check"></i> Confirm Transfer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─────────── PAUSE REMINDERS ─────────── -->
+    <div class="modal-overlay" id="modal-rem-pause">
+      <div class="modal" style="max-width:440px;overflow:hidden">
+        <div style="background:linear-gradient(135deg,#F59E0B,#B45309);padding:20px 24px;position:relative">
+          <button class="modal-close" onclick="closeModal('modal-rem-pause')" style="position:absolute;top:14px;right:16px;z-index:2;background:rgba(255,255,255,.18);color:#fff"><i class="fas fa-times"></i></button>
+          <div style="color:#fff;font-size:16px;font-weight:700"><i class="fas fa-pause-circle"></i> Pause Reminders</div>
+          <div style="color:rgba(255,255,255,.85);font-size:12px;margin-top:2px">No automatic WhatsApp or email reminders while paused</div>
+        </div>
+        <div class="modal-body" style="padding:20px 24px">
+          <div class="field"><label>Pause for</label>
+            <select id="rem-pause-scope" onchange="_remPauseFillTargets()">
+              <option value="client">A client (all their invoices)</option>
+              <option value="invoice">One invoice only</option>
+            </select>
+          </div>
+          <div class="field"><label id="rem-pause-target-label">Client</label>
+            <select id="rem-pause-target"></select>
+          </div>
+          <div class="field"><label>Pause until <span style="font-weight:400;color:var(--muted)">(optional — leave empty to pause until you resume)</span></label>
+            <input type="date" id="rem-pause-until">
+          </div>
+          <div class="field" style="margin-bottom:0"><label>Reason <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+            <input id="rem-pause-reason" maxlength="200" placeholder="e.g. Disputed bill / client asked for time">
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:12px;line-height:1.5">Invoices, statements and festival messages are not affected. You can still send a reminder by hand.</div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal('modal-rem-pause')">Cancel</button>
+          <button class="btn btn-primary" id="rem-pause-btn" onclick="confirmRemPause()" style="background:#B45309;border-color:#B45309"><i class="fas fa-pause"></i> Pause Reminders</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─────────── UNDO CARRY FORWARD (owner only) ─────────── -->
+    <div class="modal-overlay" id="modal-cf-undo">
+      <div class="modal" style="max-width:460px;overflow:hidden">
+        <div style="background:linear-gradient(135deg,#E65100,#BF360C);padding:20px 24px;position:relative">
+          <button class="modal-close" onclick="closeModal('modal-cf-undo')" style="position:absolute;top:14px;right:16px;z-index:2;background:rgba(255,255,255,.18);color:#fff"><i class="fas fa-times"></i></button>
+          <div style="color:#fff;font-size:16px;font-weight:700"><i class="fas fa-rotate-left"></i> Undo Carry Forward</div>
+          <div style="color:rgba(255,255,255,.85);font-size:12px;margin-top:2px">Both entries are reversed; nothing is deleted from the book</div>
+        </div>
+        <div class="modal-body" style="padding:20px 24px">
+          <input type="hidden" id="cf-undo-id">
+          <div id="cf-undo-summary" style="font-size:12.5px;color:var(--text);background:var(--bg);border-radius:10px;padding:12px 14px;margin-bottom:14px"></div>
+          <div id="cf-undo-warn" style="display:none;font-size:12px;font-weight:600;color:#7B3F00;background:#FFF3E0;border:1px solid #FFCC80;border-radius:8px;padding:10px 12px;margin-bottom:14px"></div>
+          <div class="field" style="margin-bottom:0"><label>Reason for undoing *</label><input id="cf-undo-reason" maxlength="200" placeholder="e.g. Forwarded by mistake / wrong session"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal('modal-cf-undo')">Cancel</button>
+          <button class="btn btn-primary" id="cf-undo-btn" onclick="confirmUndoCarryForward()" style="background:#E65100;border-color:#E65100"><i class="fas fa-rotate-left"></i> Undo Carry Forward</button>
         </div>
       </div>
     </div>
@@ -6831,6 +6890,39 @@ Thank you for choosing {company_name}!
                 <div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}company {{3}}phone</div>
               </div>
 
+              <!-- Client welcome message (own Save button — stored by api/welcome.php) -->
+              <div id="wel-card" style="margin-top:16px;border:1.5px solid #A5D6A7;border-radius:12px;padding:16px;background:#F7FCF7">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+                  <div style="font-weight:800;font-size:14px;color:#1B5E20"><i class="fas fa-envelope-open-text"></i> Client Welcome Message</div>
+                  <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;margin:0;cursor:pointer"><input type="checkbox" id="wel-auto" checked> Tick "send welcome" by default when adding a client</label>
+                </div>
+                <div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5">Sent once to each new client by WhatsApp and email. WhatsApp needs an approved template (below); email uses your SMTP.</div>
+                <div class="field"><label>💬 WhatsApp template <span style="font-size:10px;color:var(--muted);font-weight:400">— image header + {{1}}name {{2}}firm {{3}}mobile {{4}}email</span></label>
+                  <div style="display:flex;gap:6px"><input id="wel-wa-tpl" placeholder="client_welcome" style="flex:1"><input id="wel-wa-lang" placeholder="en_US" style="width:90px"></div></div>
+                <div class="field"><label>🖼️ Welcome picture <span style="font-size:10px;color:var(--muted);font-weight:400">— sent as the WhatsApp image and shown in the email. Leave empty to use the ready-made one (upload the <b>festival-img</b> folder, it contains welcome.png)</span></label>
+                  <input id="wel-image" placeholder="https://... (optional)" oninput="welImagePreview()">
+                  <div id="wel-image-preview" style="margin-top:6px"></div></div>
+                <div class="field"><label>✉️ Email subject</label><input id="wel-subject" placeholder="Welcome to {company_name}"></div>
+                <div class="field"><label>✉️ Email message <span id="wel-biz-label" style="font-size:10px;color:var(--muted);font-weight:400"></span></label>
+                  <textarea id="wel-body" rows="12" style="width:100%;font-size:12.5px;line-height:1.5"></textarea>
+                  <div style="font-size:10.5px;color:var(--muted);margin-top:4px">Tags: {client_name} {company_name} {company_phone} {company_email} {upi}</div></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button class="btn btn-primary" id="wel-save-btn" onclick="welcomeSettingsSave()"><i class="fas fa-save"></i> Save Welcome Message</button>
+                  <button class="btn btn-outline" onclick="welcomeResetText()">Reset to default text</button>
+                </div>
+                <details style="margin-top:12px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#3949AB">client_welcome — UTILITY (submit this to Meta for approval)</summary>
+<div style="font-size:11px;color:var(--muted);margin:6px 0 4px">Header: <b>Image</b> (upload welcome.png as the sample). Body:</div>
+<pre style="font-size:11px;background:#fff;padding:8px;border-radius:6px;white-space:pre-wrap">Dear {{1}},
+
+Welcome to {{2}}! We are delighted to have you on board and thank you for choosing us.
+
+From now on we will share your invoices, payment reminders and receipts with you here on WhatsApp.
+
+If you have any questions about your account, services or billing, call us on {{3}} or write to {{4}} — we are always happy to help.</pre>
+                  <div style="font-size:10.5px;color:var(--muted);margin-top:4px">Sample values for Meta: {{1}} Ravi Kumar · {{2}} Greenfield Traders · {{3}} 9876500000 · {{4}} hello@greenfield.com</div>
+                </details>
+              </div>
+
               <!-- Suggested template content — collapsible -->
               <details style="margin-top:14px">
                 <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--muted);list-style:none;display:flex;align-items:center;gap:6px"><i class="fas fa-file-alt"></i> Suggested content for Meta approval</summary>
@@ -6965,11 +7057,11 @@ View Invoice: {{6}}</pre></details>
         <div class="settings-block" style="margin:0">
           <div class="sb-title"><i class="fas fa-star" style="color:var(--amber)"></i> Festival &amp; Bulk Campaign</div>
           <div style="background:var(--amber-bg);border-radius:8px;padding:10px 14px;font-size:12px;color:#92400E;margin-bottom:14px">
-            ✨ Send personalised festival greetings to all or selected clients. Uses your approved <b>Festival Greeting</b> template (WhatsApp → Templates; add the image link here only if that template has an Image header). Inactive clients and duplicate numbers are skipped. Use <b>Send test to me</b> first. Scheduled campaigns are sent by the server cron.
+            ✨ Send personalised festival greetings to all or selected clients. Uses your approved <b>Festival Greeting</b> template (WhatsApp → Templates; add the image link here only if that template has an Image header). Inactive clients and duplicate numbers are skipped. Use <b>Send test to me</b> first. You can save several campaigns (each with its own date and picture); the server sends them automatically.
           </div>
           <div class="form-grid g2" style="gap:12px">
             <div class="field"><label>Festival / Occasion</label>
-              <select id="wa-festival" onchange="festivalPreset()">
+              <select id="wa-festival" onchange="festivalOccasionChanged()">
                 <option value="diwali">Diwali 🪔</option>
                 <option value="holi">Holi 🎨</option>
                 <option value="eid">Eid Mubarak 🌙</option>
@@ -6999,7 +7091,7 @@ View Invoice: {{6}}</pre></details>
                 <option value="active">Recent Activity (90 days)</option>
               </select>
             </div>
-            <div class="field"><label>Schedule Date &amp; Time <span style="font-size:10px;color:var(--muted)">(blank = send now)</span></label>
+            <div class="field"><label>Schedule Date &amp; Time <span style="font-size:10px;color:var(--muted)">(needed for Save Campaign)</span></label>
               <input type="datetime-local" id="wa-festival-schedule" style="width:100%">
             </div>
             <div class="field"><label>Repeat</label>
@@ -7016,7 +7108,9 @@ View Invoice: {{6}}</pre></details>
           </div>
           <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
             <button class="btn btn-outline" onclick="previewFestivalMsg()"><i class="fas fa-eye"></i> Preview</button>
-            <button class="btn btn-primary" onclick="saveFestivalCampaign()"><i class="fas fa-save"></i> Save Campaign</button>
+            <input type="hidden" id="wa-festival-edit-id">
+            <button class="btn btn-primary" id="wa-festival-save-btn" onclick="saveFestivalCampaign()" title="Saves it to the list below; the server sends it at the chosen date &amp; time"><i class="fas fa-save"></i> Save Campaign</button>
+            <button class="btn btn-outline" id="wa-festival-cancel-edit" style="display:none" onclick="festivalCancelEdit()">Cancel edit</button>
             <button class="btn btn-outline" onclick="sendFestivalTest()" title="Sends one copy to the Test Phone Number"><i class="fas fa-vial"></i> Send test to me</button>
             <button class="btn btn-whatsapp" onclick="sendFestivalBulk()"><i class="fab fa-whatsapp"></i> Send Now</button>
           </div>
@@ -7677,7 +7771,7 @@ View Invoice: {{6}}</pre></details>
           <?php else: ?>
           <div class="settings-block">
             <div style="display:flex;align-items:center;gap:8px;padding:9px 13px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--muted)">
-              <i class="fas fa-lock" style="color:#9A6700"></i> Only the owner can view and change the Cash in Hand balance-lock setting — ask them, or have them grant you this permission in Team Permissions.
+              <i class="fas fa-lock" style="color:#9A6700"></i> Only the owner can view and change the Cash Book balance-lock setting — ask them, or have them grant you this permission in Team Permissions.
             </div>
           </div>
           <?php endif; ?>
@@ -8221,11 +8315,11 @@ View Invoice: {{6}}</pre></details>
       </div>
     </div>
 
-    <!-- ─────────── CASH IN HAND ─────────── -->
+    <!-- ─────────── CASH BOOK ─────────── -->
     <div id="page-cash-in-hand" class="page">
       <div class="page-toolbar">
         <div class="toolbar-left">
-          <span style="font-size:13px;color:var(--muted)">A shared cash fund managers draw from for on-the-spot purchases &amp; expenses.</span>
+          <span style="font-size:13px;color:var(--muted)">Cash Book — the shared cash fund managers draw from for on-the-spot purchases &amp; expenses.</span>
         </div>
         <div class="toolbar-right">
           <button class="btn btn-outline" id="cih-carryforward-btn" onclick="openCarryForwardModal()" style="display:none">
@@ -8235,7 +8329,7 @@ View Invoice: {{6}}</pre></details>
             <i class="fas fa-wrench"></i> Add Correction
           </button>
           <button class="btn btn-primary" id="cih-addfunds-btn" onclick="openAddFundsModal()" style="display:none">
-            <i class="fas fa-plus"></i> Add Funds
+            <i class="fas fa-plus"></i> Add Cash
           </button>
         </div>
       </div>
@@ -8247,7 +8341,7 @@ View Invoice: {{6}}</pre></details>
         <div id="cih-negative-flag" style="display:none;margin-top:8px;font-size:12.5px;font-weight:700;color:#E53935;background:#FFEBEE;border:1px solid #FFCDD2;border-radius:8px;padding:8px 14px;display:inline-block">
           <i class="fas fa-triangle-exclamation"></i> Balance is negative — more has been spent than was funded. Add funds to settle this.
         </div>
-        <div id="cih-carried-banner" style="display:none;margin-top:8px;font-size:12.5px;font-weight:600;color:#E65100;background:#FFF3E0;border:1px solid #FFCC80;border-radius:8px;padding:8px 14px"></div>
+        <div id="cih-carried-banner" style="display:none;margin-top:10px;font-size:12.5px;font-weight:600;color:#7B3F00;background:#FFF3E0;border:1px solid #FFCC80;border-radius:8px;padding:10px 14px;text-align:left"></div>
       </div>
 
       <!-- Period filter — also filters the ledger table below now -->
@@ -8263,30 +8357,42 @@ View Invoice: {{6}}</pre></details>
         </div>
       </div>
 
-      <!-- Total In / Total Out / Remaining Balance (for the selected period) -->
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:18px">
+      <!-- Session summary: Opening + Receipts - Payments - Carried forward = Closing -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:18px" id="cih-summary-strip">
+        <div class="pne-card" style="padding:16px">
+          <span class="sa-chip-icon" style="background:#EDE7F6;color:#5E35B1;width:34px;height:34px"><i class="fas fa-flag-checkered"></i></span>
+          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">OPENING (brought forward)</div>
+          <div style="font-size:18px;font-weight:800;color:#5E35B1" id="cih-sum-opening">₹0</div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:2px" id="cih-sum-opening-sub"></div>
+        </div>
         <div class="pne-card" style="padding:16px">
           <span class="sa-chip-icon" style="background:#E0F2F1;color:#00897B;width:34px;height:34px"><i class="fas fa-arrow-down"></i></span>
-          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">TOTAL IN (this period)</div>
-          <div style="font-size:18px;font-weight:800;color:#00897B" id="cih-total-in">₹0</div>
+          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">RECEIPTS (cash added)</div>
+          <div style="font-size:18px;font-weight:800;color:#00897B" id="cih-sum-receipts">₹0</div>
         </div>
         <div class="pne-card" style="padding:16px">
           <span class="sa-chip-icon" style="background:#FFEBEE;color:#E53935;width:34px;height:34px"><i class="fas fa-arrow-up"></i></span>
-          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">TOTAL OUT (this period)</div>
-          <div style="font-size:18px;font-weight:800;color:#E53935" id="cih-total-out">₹0</div>
+          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">PAYMENTS (spent)</div>
+          <div style="font-size:18px;font-weight:800;color:#E53935" id="cih-sum-payments">₹0</div>
+        </div>
+        <div class="pne-card" style="padding:16px">
+          <span class="sa-chip-icon" style="background:#FFF3E0;color:#E65100;width:34px;height:34px"><i class="fas fa-right-left"></i></span>
+          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">CARRIED FORWARD</div>
+          <div style="font-size:18px;font-weight:800;color:#E65100" id="cih-sum-carried">₹0</div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:2px">Moved to next session</div>
         </div>
         <div class="pne-card" style="padding:16px">
           <span class="sa-chip-icon" style="background:#E3F2FD;color:#1565C0;width:34px;height:34px"><i class="fas fa-scale-balanced"></i></span>
-          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">REMAINING BALANCE (this period)</div>
-          <div style="font-size:18px;font-weight:800" id="cih-remaining-balance">₹0</div>
+          <div style="margin-top:8px;font-size:10.5px;color:var(--muted);font-weight:700">CLOSING BALANCE</div>
+          <div style="font-size:18px;font-weight:800" id="cih-sum-closing">₹0</div>
         </div>
       </div>
 
       <!-- Spend breakdown chart -->
       <div class="pne-card" style="margin-bottom:18px" id="cih-chart-card">
-        <div style="font-size:13px;font-weight:700;margin-bottom:10px">Where Cash in Hand Was Used</div>
+        <div style="font-size:13px;font-weight:700;margin-bottom:10px">Where Cash Book Money Was Used</div>
         <div style="height:240px;position:relative"><canvas id="cih-breakdown-chart"></canvas></div>
-        <div id="cih-chart-empty" style="display:none;text-align:center;color:var(--muted);font-size:12.5px;padding:30px 0">No Cash in Hand spend in this period</div>
+        <div id="cih-chart-empty" style="display:none;text-align:center;color:var(--muted);font-size:12.5px;padding:30px 0">No Cash Book spend in this period</div>
       </div>
 
       <!-- Ledger -->
@@ -8296,7 +8402,7 @@ View Invoice: {{6}}</pre></details>
           <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);cursor:pointer;user-select:none">
             <input type="checkbox" id="cih-show-expenses" onchange="loadCihLedger(0)" style="cursor:pointer">
             Show expense entries
-            <i class="fas fa-circle-info" title="Expenses paid via Cash in Hand still reduce the balance either way — this only shows/hides them as their own row here, since they're already listed in the Expense table." style="color:var(--muted);cursor:help"></i>
+            <i class="fas fa-circle-info" title="Expenses paid via Cash Book still reduce the balance either way — this only shows/hides them as their own row here, since they're already listed in the Expense table." style="color:var(--muted);cursor:help"></i>
           </label>
         </div>
         <table class="data-table"><thead><tr>
@@ -8445,8 +8551,18 @@ View Invoice: {{6}}</pre></details>
             <button class="btn btn-primary" style="font-size:12px" onclick="sendAllReminders()"><i class="fas fa-paper-plane"></i> Send All Now</button>
           </div>
           <div id="rem-queue-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px"></div>
+          <div id="rem-queue-paused-note" style="display:none;font-size:11.5px;color:#B45309;background:#FEF3C7;border-radius:8px;padding:6px 10px;margin-bottom:10px"></div>
           <div id="rem-queue-cards" style="display:flex;flex-direction:column;gap:8px"></div>
         </div>
+      </div>
+
+      <div class="dash-card" id="rem-pause-card" style="margin-bottom:16px">
+        <div class="card-header">
+          <span class="card-title"><i class="fas fa-pause-circle" style="color:#B45309"></i> Paused Reminders
+            <span id="rem-pause-count" style="background:#FEF3C7;color:#B45309;border-radius:20px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px;display:none">0</span></span>
+          <button class="btn btn-outline" id="rem-pause-add" style="font-size:12px;display:none" onclick="openRemPauseModal()"><i class="fas fa-pause"></i> Pause reminders…</button>
+        </div>
+        <div id="rem-pause-list" style="padding:4px 0"></div>
       </div>
 
       <div class="dash-card" id="promise-tracker-card" style="margin-bottom:16px">
@@ -8485,6 +8601,8 @@ View Invoice: {{6}}</pre></details>
             <option value="followup">Follow-up</option>
             <option value="balance_reminder">Balance</option>
             <option value="promise_reminder">Promise</option>
+            <option value="paused">Paused</option>
+            <option value="resumed">Resumed</option>
           </select>
           <select id="rem-hist-channel" onchange="window._remHistPage=1;_renderReminderHistory()" style="font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:6px">
             <option value="">All Channels</option>
@@ -9293,6 +9411,13 @@ View Invoice: {{6}}</pre></details>
         </div>
         <div id="nc-extra-contacts" style="display:flex;flex-direction:column;gap:6px"></div>
       </div>
+      <div id="nc-welcome-row" style="margin-top:14px;padding:10px 12px;background:#E8F5E9;border:1px solid #A5D6A7;border-radius:10px">
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:13px;font-weight:600;color:#1B5E20;margin:0">
+          <input type="checkbox" id="nc-welcome" checked style="margin-top:3px;width:16px;height:16px">
+          <span>Send a welcome message after adding
+            <span style="display:block;font-size:11.5px;font-weight:500;color:#2E7D32;margin-top:2px">By WhatsApp and email, to whichever contact details you enter above. Sent once per client.</span></span>
+        </label>
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-primary" onclick="saveNewClient()">Add Client</button>
@@ -9342,7 +9467,7 @@ View Invoice: {{6}}</pre></details>
         <div class="field" style="margin:0"><label>Payment Method</label>
           <select id="exp-method" style="width:100%" onchange="checkCihRestrictionBanner('exp-method', 'exp-cih-banner')">
             <option>UPI</option><option>Bank Transfer</option><option>Cash</option>
-            <option>Credit Card</option><option>Cheque</option><option value="Cash in Hand">Cash in Hand</option>
+            <option>Credit Card</option><option>Cheque</option><option value="Cash in Hand">Cash Book</option>
           </select>
         </div>
       </div>
@@ -9389,7 +9514,7 @@ View Invoice: {{6}}</pre></details>
         <div class="field" style="margin:0"><label>Payment Method</label>
           <select id="credit-method" style="width:100%">
             <option>Cash</option><option>UPI</option><option>Bank Transfer</option>
-            <option>Credit Card</option><option>Cheque</option><option value="Cash in Hand">Cash in Hand</option>
+            <option>Credit Card</option><option>Cheque</option><option value="Cash in Hand">Cash Book</option>
           </select>
         </div>
       </div>
@@ -9538,6 +9663,10 @@ View Invoice: {{6}}</pre></details>
 <script>
 
 // ── API helper ──────────────────────────────────────────────────
+// Cash Book: the stored payment-method value stays "Cash in Hand" (so old data,
+// permissions and reports keep working); only the label people read changes.
+function pmLabel(v) { return v === 'Cash in Hand' ? 'Cash Book' : v; }
+
 async function api(endpoint, method, body) {
   method = method || 'GET';
   const opts = { method, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } };
@@ -9576,7 +9705,11 @@ async function api(endpoint, method, body) {
     throw new Error('Server returned non-JSON response. Check PHP error logs.');
   }
   if (res.status === 401) { window.location.href = '/auth/login.php'; throw new Error('Not authenticated'); }
-  if (!res.ok) throw new Error(data.error || 'API error ' + res.status);
+  if (!res.ok) {
+    const err = new Error(data.error || 'API error ' + res.status);
+    err.status = res.status; err.data = data; // lets a screen read extras such as needs_confirm
+    throw err;
+  }
   return data;
 }
 
@@ -10214,7 +10347,7 @@ const breadcrumbs = {
   reports:'Reports', templates:'PDF Templates', whatsapp:'WhatsApp Setup',
   'email-setup':'Email Setup', settings:'Settings',
   msglog:'Message Log', aging:'Aging Report', expenses:'Expense Tracker',
-  'cash-in-hand':'Cash in Hand',
+  'cash-in-hand':'Cash Book',
   tax:'Tax Summary', reminders:'Payment Reminders', portal:'Client Portal',
   activity:'Activity Log', profile:'My Profile', team:'Team',
   'proforma-list':'Proforma Invoices', 'proforma-new':'New Offer Price',
@@ -11627,6 +11760,7 @@ function _printProforma(d, curr, autoPrint = true) {
   <div class="no-print">
     <button onclick="window.print()" style="background:#00897B;color:#fff">🖨️ Print / Save PDF</button>
     <button onclick="window.close()" style="background:#eee;color:#333">Close</button>
+    ${_bwPrintCtl()}
   </div>
 
   <!-- HEADER -->
@@ -13073,6 +13207,7 @@ function openRowMenu(e, id) {
     ${isDraft ? `<div class="rm-item" onclick="rowMenuAction('make-pending')" style="color:#E65100"><i class="fas fa-paper-plane"></i> Make Pending</div>` : ''}
     ${isEstimate ? `<div class="rm-item" onclick="rowMenuAction('convert-estimate')" style="color:#3949AB;font-weight:700"><i class="fas fa-file-invoice"></i> Convert to Invoice</div>` : ''}
     <div class="rm-item" onclick="rowMenuAction('download')"><i class="fas fa-download"></i> Download PDF</div>
+    <div class="rm-item" onclick="rowMenuAction('download-bw')"><i class="fas fa-print"></i> Download PDF (B&amp;W)</div>
     <div class="rm-item" onclick="rowMenuAction('duplicate')"><i class="fas fa-copy"></i> Duplicate</div>
     <div class="rm-item" onclick="rowMenuAction('wa')"><i class="fab fa-whatsapp"></i> Send WhatsApp</div>
     <div class="rm-item" onclick="rowMenuAction('email')"><i class="fas fa-envelope"></i> Send Email</div>
@@ -13106,6 +13241,7 @@ function rowMenuAction(action) {
   if (!inv) return;
   if (action === 'preview')      { openPreviewModal(id); return; }
   if (action === 'download')     { downloadInvoicePDF(id); return; }
+  if (action === 'download-bw')  { downloadInvoicePDF(id, true); return; }
   if (action === 'edit')         { editInvoice(id); return; }
   if (action === 'duplicate')    { duplicateInvoice(id); return; }
   if (action === 'wa')           { sendWAForInvoice(inv); return; }
@@ -13124,9 +13260,20 @@ function rowMenuAction(action) {
 //    mPDF renderer (api/pdf.php) so what you download here is identical
 //    to what a client sees via their portal link. Requires the invoice
 //    to already be saved (has a real numeric/db id).
-function downloadInvoicePDF(id) {
+// If the server's PDF library (mPDF) is missing or incomplete, this falls back to the browser's
+// own print view ("Save as PDF") instead of showing an error page.
+async function downloadInvoicePDF(id, bw) {
   if (!id) { toast('⚠️ Save the invoice first','warning'); return; }
-  window.open('api/pdf.php?invoice_id=' + encodeURIComponent(id), '_blank');
+  const url = 'api/pdf.php?invoice_id=' + encodeURIComponent(id) + (bw ? '&bw=1' : '');
+  const w = window.open('', '_blank');            // opened now so pop-up blockers allow it
+  let ok = false;
+  try { const r = await fetch('api/pdf.php?check=1', { cache: 'no-store' }); ok = !!((await r.json()) || {}).ok; } catch (e) { ok = false; }
+  if (ok) { if (w) w.location.href = url; else window.open(url, '_blank'); return; }
+  if (w) w.close();
+  const inv = STATE.invoices.find(i => String(i.id) === String(id));
+  if (!inv) { toast('⚠️ Could not open the invoice', 'warning'); return; }
+  toast('🖨️ Opening the print view — choose "Save as PDF" in the print window' + (bw ? ' (tick "Black & white" there)' : ''), 'info');
+  printInvoiceById(inv);
 }
 
 function closeAllDropdowns(e) {
@@ -15514,6 +15661,7 @@ function openPrintWindow(d, items) {
   <div class="no-print">
     <button onclick="window.print()" style="padding:8px 20px;background:#00897B;color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:700;font-family:inherit">🖨️ Print / Save PDF</button>
     <button onclick="window.close()" style="padding:8px 16px;background:#fff;border:1.5px solid #ddd;border-radius:7px;cursor:pointer;font-family:inherit">✕ Close</button>
+    ${_bwPrintCtl()}
     <span style="color:#888;font-size:12px">💡 Set margins to "None" in print dialog for best result</span>
   </div>
   <div class="print-wrap">${html}</div>
@@ -15535,6 +15683,28 @@ function printFromModal() {
 
 // Live draft (not yet saved, no invoice id) → no server PDF possible yet,
 // so fall back to the in-browser print preview built from the current form.
+// ── Black & white / ink-saver switch for the browser print windows ─────────────────────
+// Returns a checkbox + a tiny script that (un)re-colours the printed invoice in light greys.
+function _bwPrintCtl() {
+  const js = `window.__bw=function(on){
+    function lum(c){var m=(c||'').match(/[\\d.]+/g);if(!m||m.length<3)return null;var a=m.length>3?parseFloat(m[3]):1;if(a===0)return null;return (0.299*m[0]+0.587*m[1]+0.114*m[2])/255;}
+    function gr(v){v=Math.round(Math.max(0,Math.min(255,v)));return 'rgb('+v+','+v+','+v+')';}
+    var els=document.querySelectorAll('body *');
+    for(var i=0;i<els.length;i++){var el=els[i];
+      if(el.closest('.no-print,.np,script,style'))continue;
+      if(!on){if(el.hasAttribute('data-bw')){var o=el.getAttribute('data-bw');if(o==='-')el.removeAttribute('style');else el.setAttribute('style',o);el.removeAttribute('data-bw');}continue;}
+      if(el.hasAttribute('data-bw'))continue;
+      var orig=el.getAttribute('style');el.setAttribute('data-bw',orig===null?'-':orig);
+      var cs=getComputedStyle(el),st=el.style,L;
+      L=lum(cs.color);if(L!==null)st.setProperty('color',gr(L>0.82?31:30+L*95),'important');
+      L=lum(cs.backgroundColor);if(L!==null)st.setProperty('background-color',gr(232+L*23),'important');
+      if(cs.backgroundImage&&cs.backgroundImage.indexOf('gradient')>-1){st.setProperty('background-image','none','important');st.setProperty('background-color','#eee','important');}
+      ['Top','Right','Bottom','Left'].forEach(function(sd){if(cs['border'+sd+'Style']!=='none'&&parseFloat(cs['border'+sd+'Width'])>0){var b=lum(cs['border'+sd+'Color']);if(b!==null)st.setProperty('border-'+sd.toLowerCase()+'-color',gr(90+b*110),'important');}});
+      if(el.tagName==='IMG')st.setProperty('filter','grayscale(1)','important');
+    }};`;
+  return `<label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;font-family:inherit"><input type="checkbox" onchange="__bw(this.checked)"> Black &amp; white (ink saver)</label><script>${js}<\/script>`;
+}
+
 function printCurrentInvoice() {
   printInvoiceData({ items: formItems });
 }
@@ -15666,6 +15836,7 @@ function printInvoiceById(inv) {
   <div class="np">
     <button onclick="window.print()" style="padding:8px 20px;background:#00897B;color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:700;font-family:inherit">🖨️ Print / Save PDF</button>
     <button onclick="window.close()" style="padding:8px 16px;background:#fff;border:1.5px solid #ddd;border-radius:7px;cursor:pointer;font-family:inherit">✕ Close</button>
+    ${_bwPrintCtl()}
     <span style="color:#888;font-size:12px">💡 Set margins to "None" for best result</span>
   </div>
   <div class="print-wrap">${html}</div>
@@ -17693,6 +17864,10 @@ function renderClients() {
         ${!isInactive ? `<button class="btn btn-whatsapp" style="flex:1;font-size:12px" onclick="sendWAMessage('${c.wa}','${c.name}','','','')"><i class="fab fa-whatsapp"></i> Msg</button>` : ''}
         ${outstandingAmt > 0 ? `<button class="btn btn-outline" style="flex:1;font-size:12px;color:var(--amber);border-color:var(--amber)" onclick="sendAccountStatement('${c.id}')" title="Send Account Statement"><i class="fas fa-file-alt"></i> Statement</button>` : ''}
         <button class="btn btn-outline" style="flex:1;font-size:12px;color:var(--teal);border-color:var(--teal)" onclick="openOnboardingStatement('${c.id}')" title="Onboarding statement: since when, how much paid, month by month"><i class="fas fa-timeline"></i> Onboarding</button>
+        ${(STATE.canRemPause || remClientPause(c.id)) ? (remClientPause(c.id)
+          ? `<button class="btn" style="padding:9px 12px;font-size:12px;background:#FEF3C7;color:#B45309;border:1.5px solid #FCD34D" onclick="remResume('client','${c.id}')" title="Reminders are paused${remClientPause(c.id).until_date ? ' until ' + remClientPause(c.id).until_date : ''} — click to resume"><i class="fas fa-bell-slash"></i></button>`
+          : `<button class="btn btn-outline" style="padding:9px 12px;font-size:12px" onclick="openRemPauseModal('client','${c.id}')" title="Pause reminders for this client"><i class="fas fa-bell"></i></button>`) : ''}
+        ${!isInactive ? `<button class="btn btn-outline" style="padding:9px 12px;font-size:12px;color:#2E7D32;border-color:#A5D6A7" onclick="sendClientWelcome('${c.id}','${escHtml(c.name).replace(/'/g, '&#39;')}',{manual:true})" title="Send welcome message"><i class="fas fa-envelope-open-text"></i></button>` : ''}
         <button class="btn btn-outline" style="padding:9px 12px;font-size:12px" onclick="editClient('${c.id}')" title="Edit"><i class="fas fa-edit"></i></button>
         ${isInactive
           ? `<button class="btn" style="flex:1;font-size:12px;background:#E8F5E9;color:#2E7D32;border:1.5px solid #A5D6A7" onclick="toggleClientActive('${c.id}',true)" title="Re-activate client"><i class="fas fa-check-circle"></i> Activate</button>`
@@ -17922,6 +18097,96 @@ function createInvoiceForClient(id) {
   setTimeout(()=>{ updateClientDropdown(); fillClientForm(id); const s=document.getElementById('f-client-select');if(s)s.value=id; livePreview(); },80);
 }
 
+// ════════════════════════════════════════════════════════════════
+//  CLIENT WELCOME MESSAGE — WhatsApp + email, once per new client (api/welcome.php)
+// ════════════════════════════════════════════════════════════════
+let WEL = null;   // settings from the server
+
+async function welcomeSettingsLoad() {
+  try {
+    const r = await api('api/welcome.php?action=settings');
+    WEL = r.data || null;
+  } catch (e) { WEL = null; return; }
+  if (!WEL) return;
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+  const key = WEL.business === 'product' ? 'product' : 'service';
+  const a = document.getElementById('wel-auto'); if (a) a.checked = !!WEL.auto;
+  set('wel-wa-tpl', WEL.wa_template || ''); set('wel-wa-lang', WEL.wa_lang || 'en_US');
+  set('wel-image', WEL.image || ''); welImagePreview();
+  set('wel-subject', WEL.subject || WEL.defaults.subject);
+  set('wel-body', (key === 'product' ? WEL.body_product : WEL.body_service) || WEL.defaults[key]);
+  const lbl = document.getElementById('wel-biz-label');
+  if (lbl) lbl.textContent = key === 'product' ? '— wording for a products business' : '— wording for a services business';
+  const card = document.getElementById('wel-card');
+  if (card) card.querySelectorAll('input,textarea,button').forEach(el => { if (!WEL.can_edit && el.id !== '') el.disabled = true; });
+}
+
+function welImagePreview() {
+  const el = document.getElementById('wel-image-preview'); if (!el || !WEL) return;
+  const v = (document.getElementById('wel-image')?.value || '').trim();
+  const src = v || WEL.image_default || 'festival-img/welcome.png';
+  el.innerHTML = `<img src="${escHtml(v || 'festival-img/welcome.png')}" alt="" style="max-width:260px;border-radius:8px;border:1px solid var(--border)" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+    <span style="display:none;font-size:11px;color:var(--red)">Picture not found — upload the festival-img folder (it holds welcome.png) or paste your own https link</span>
+    <div style="font-size:10.5px;color:var(--muted);margin-top:3px">WhatsApp will fetch: ${escHtml(src)}</div>`;
+}
+
+function welcomeResetText() {
+  if (!WEL) return;
+  const key = WEL.business === 'product' ? 'product' : 'service';
+  document.getElementById('wel-body').value = WEL.defaults[key];
+  document.getElementById('wel-subject').value = WEL.defaults.subject;
+}
+
+async function welcomeSettingsSave() {
+  if (!WEL) { toast('⚠️ Welcome settings not loaded yet — reload the page', 'warning'); return; }
+  const key  = WEL.business === 'product' ? 'product' : 'service';
+  const body = document.getElementById('wel-body').value;
+  const subj = document.getElementById('wel-subject').value.trim();
+  // Store '' when the text is still the default, so later improvements to the default reach you
+  const payload = {
+    auto: document.getElementById('wel-auto').checked,
+    subject: subj === WEL.defaults.subject ? '' : subj,
+    body_service: key === 'service' ? (body.trim() === WEL.defaults.service.trim() ? '' : body) : (WEL.body_service || ''),
+    body_product: key === 'product' ? (body.trim() === WEL.defaults.product.trim() ? '' : body) : (WEL.body_product || ''),
+    image: document.getElementById('wel-image').value.trim(),
+    wa_template: document.getElementById('wel-wa-tpl').value.trim(),
+    wa_lang: document.getElementById('wel-wa-lang').value.trim() || 'en_US',
+  };
+  const b = document.getElementById('wel-save-btn');
+  b.disabled = true;
+  try {
+    await api('api/welcome.php?action=settings', 'POST', payload);
+    toast('✅ Welcome message saved', 'success');
+    await welcomeSettingsLoad();
+  } catch (e) { toast('❌ ' + e.message, 'error'); }
+  b.disabled = false;
+}
+
+// Send the welcome to one client. Automatic after "Add Client"; manual from the client card.
+async function sendClientWelcome(clientId, name, opts) {
+  const manual = !!(opts && opts.manual);
+  const id = parseInt(String(clientId).replace(/\D/g, ''), 10);
+  if (!id) return;
+  const label = { whatsapp: 'WhatsApp', email: 'Email' };
+  const call = async force => (await api('api/welcome.php?action=send', 'POST', { client_id: id, force })).result;
+  try {
+    if (manual) toast('📨 Sending welcome message…', 'info');
+    let x = await call(false);
+    const chans = ['whatsapp', 'email'];
+    // Manual send on a client who was already welcomed: ask before sending again
+    if (manual && chans.every(c => x[c].status === 'already' || x[c].status === 'skipped') && chans.some(c => x[c].status === 'already')) {
+      const when = chans.map(c => x[c].reason).find(r => r && r.indexOf('Already') === 0) || 'Already sent';
+      if (!confirm(`${name} was already welcomed. ${when}.\n\nSend the welcome message again?`)) return;
+      x = await call(true);
+    }
+    const sent = chans.filter(c => x[c].status === 'sent').map(c => label[c]);
+    const problems = chans.filter(c => x[c].status === 'failed' || (x[c].status === 'skipped' && x[c].reason)).map(c => `${label[c]}: ${escHtml(x[c].reason)}`);
+    if (sent.length) toast(`✅ Welcome message sent to ${escHtml(name)} by ${sent.join(' &amp; ')}`, 'success', 5000);
+    if (problems.length) toast(`⚠️ Welcome — ${problems.join(' · ')}`, 'warning', 8000);
+    if (!sent.length && !problems.length) toast('ℹ️ Nothing to send — the welcome was already sent', 'info');
+  } catch (e) { toast('❌ Welcome message: ' + escHtml(e.message), 'error', 6000); }
+}
+
 function openAddClientModal() {
   STATE._editCid=null;
   ['nc-name','nc-person','nc-wa','nc-email','nc-gst','nc-addr','nc-landmark'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';}); 
@@ -17932,6 +18197,7 @@ function openAddClientModal() {
   const _ecwReset = document.getElementById('nc-extra-contacts'); if(_ecwReset) _ecwReset.innerHTML = '';
   const hdr=document.querySelector('#modal-addclient .modal-header span');if(hdr)hdr.textContent='Add New Client';
   const btn=document.querySelector('#modal-addclient .modal-footer .btn-primary');if(btn)btn.textContent='Add Client';
+  const _wr=document.getElementById('nc-welcome-row'); if(_wr){ _wr.style.display=''; const _wc=document.getElementById('nc-welcome'); if(_wc) _wc.checked = !(typeof WEL!=='undefined' && WEL && WEL.auto===false); }
   openModal('modal-addclient');
 }
 
@@ -18069,6 +18335,7 @@ async function saveNewClient() {
   const saveBtn = document.querySelector('#modal-addclient .modal-footer .btn-primary');
   const cancelBtn = document.querySelector('#modal-addclient .modal-footer .btn-outline');
   const isEdit = !!STATE._editCid;
+  const _sendWelcome = !isEdit && !!document.getElementById('nc-welcome')?.checked;
   const origLabel = saveBtn ? saveBtn.textContent : '';
   if (saveBtn) {
     saveBtn.disabled = true;
@@ -18108,6 +18375,8 @@ async function saveNewClient() {
         active: 1, tags: payload.tags, extra_contacts: payload.extra_contacts
       };
       STATE.clients.push(savedClient);
+      // Welcome message (WhatsApp + email) — runs in the background; the toast reports the outcome
+      if (_sendWelcome && resp?.id && (payload.email || payload.wa)) sendClientWelcome(resp.id, name);
     }
     updateClientDropdown(); renderClients(); populateWAClientDropdown();
     closeModal('modal-addclient');
@@ -18163,6 +18432,7 @@ function editClient(id) {
   }
   const hdr=document.querySelector('#modal-addclient .modal-header span'); if(hdr) hdr.textContent='Edit Client';
   const btn=document.querySelector('#modal-addclient .modal-footer .btn-primary'); if(btn) btn.textContent='Update Client';
+  const _wr2=document.getElementById('nc-welcome-row'); if(_wr2) _wr2.style.display='none';   // welcome is for NEW clients only
   openModal('modal-addclient');
 }
 
@@ -20493,7 +20763,7 @@ async function viewSaleDetails(id) {
             <div style="width:30px;height:30px;border-radius:8px;background:var(--teal-bg);color:var(--teal);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:11px;font-weight:700">#${paymentHistory.length - i}</div>
             <div style="flex:1;min-width:0">
               <div style="font-size:12.5px;font-weight:600">${dateStr}${timeStr ? ' · ' + timeStr : ''}</div>
-              <div style="font-size:11px;color:var(--muted)">${escHtml(h.method||'—')}${h.transaction_id ? ' · Ref: ' + escHtml(h.transaction_id) : ''}${h.notes ? ' · ' + escHtml(h.notes) : ''}</div>
+              <div style="font-size:11px;color:var(--muted)">${escHtml(pmLabel(h.method||'—'))}${h.transaction_id ? ' · Ref: ' + escHtml(h.transaction_id) : ''}${h.notes ? ' · ' + escHtml(h.notes) : ''}</div>
             </div>
             <strong style="font-family:var(--mono);font-size:13px;color:var(--teal)">${fmt_money(h.amount)}</strong>
           </div>`;
@@ -20585,7 +20855,7 @@ async function viewPurchaseDetails(id) {
         <div class="sp-info-item"><i class="fas fa-warehouse"></i><div><div class="sp-label">Warehouse</div><div class="sp-val">${escHtml(p.warehouse||'Main Warehouse')}</div></div></div>
         <div class="sp-info-item"><i class="fas fa-file-invoice"></i><div><div class="sp-label">Supplier Invoice Ref.</div><div class="sp-val">${escHtml(p.supplier_invoice_ref||'—')}</div></div></div>
         <div class="sp-info-item"><i class="fas fa-handshake"></i><div><div class="sp-label">Payment Terms</div><div class="sp-val">${escHtml(p.payment_terms||'—')}</div></div></div>
-        <div class="sp-info-item"><i class="fas fa-credit-card"></i><div><div class="sp-label">Payment Mode</div><div class="sp-val">${escHtml(p.payment_type||'—')}</div></div></div>
+        <div class="sp-info-item"><i class="fas fa-credit-card"></i><div><div class="sp-label">Payment Mode</div><div class="sp-val">${escHtml(pmLabel(p.payment_type||'—'))}</div></div></div>
         ${p.expected_payment_date ? `<div class="sp-info-item"><i class="fas fa-calendar-check" style="color:${outstanding>0 && new Date(p.expected_payment_date) < new Date()?'var(--red)':''}"></i><div><div class="sp-label">Expected Payment Date</div><div class="sp-val" style="color:${outstanding>0 && new Date(p.expected_payment_date) < new Date()?'var(--red)':''}">${fmt_date_disp(p.expected_payment_date)}${outstanding>0 && new Date(p.expected_payment_date) < new Date() ? ' (overdue)' : ''}</div></div></div>` : ''}
       </div>
     </div>
@@ -20601,7 +20871,7 @@ async function viewPurchaseDetails(id) {
             <div style="width:30px;height:30px;border-radius:8px;background:var(--teal-bg);color:var(--teal);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:11px;font-weight:700">#${paymentHistory.length - i}</div>
             <div style="flex:1;min-width:0">
               <div style="font-size:12.5px;font-weight:600">${dateStr}${timeStr ? ' · ' + timeStr : ''}</div>
-              <div style="font-size:11px;color:var(--muted)">${escHtml(h.method||'—')}${h.transaction_id ? ' · Ref: ' + escHtml(h.transaction_id) : ''}${h.notes ? ' · ' + escHtml(h.notes) : ''}</div>
+              <div style="font-size:11px;color:var(--muted)">${escHtml(pmLabel(h.method||'—'))}${h.transaction_id ? ' · Ref: ' + escHtml(h.transaction_id) : ''}${h.notes ? ' · ' + escHtml(h.notes) : ''}</div>
             </div>
             <strong style="font-family:var(--mono);font-size:13px;color:var(--teal)">${fmt_money(h.amount)}</strong>
           </div>`;
@@ -20905,7 +21175,7 @@ function populatePurchaseListFilters() {
     const cur = ptSel.value;
     const types = [...new Set((STATE.purchases||[]).map(p => (p.payment_type||'').trim()).filter(Boolean))].sort();
     ptSel.innerHTML = '<option value="">All Payment Modes</option>' +
-      types.map(t => `<option ${t===cur?'selected':''}>${escHtml(t)}</option>`).join('');
+      types.map(t => `<option value="${escHtml(t)}" ${t===cur?'selected':''}>${escHtml(pmLabel(t))}</option>`).join('');
   }
   const fromEl = document.getElementById('pl-f-from'), toEl = document.getElementById('pl-f-to');
   if (fromEl && toEl && !fromEl.value && !toEl.value) {
@@ -21317,7 +21587,7 @@ function renderPurchases() {
       </td>
       <td><span id="pur-paystatus-badge-${p.id}" style="font-size:11px;font-weight:700;color:${pc.color};background:${pc.bg};padding:2px 9px;border-radius:10px">${escHtml(payLabel)}</span></td>
       <td>${(p.status === 'Paid' || p.status === 'Partial') && p.last_payment_date ? `<span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--blue);background:var(--blue-bg);padding:2px 9px;border-radius:10px;white-space:nowrap"><i class="fas fa-calendar-days" style="font-size:10px"></i>${fmt_date_disp(p.last_payment_date)}</span>` : `<span style="color:var(--muted2)">—</span>`}</td>
-      <td>${p.status === 'Pending' ? `<span style="color:var(--muted2)">—</span>` : escHtml(p.payment_type||'—')}</td>
+      <td>${p.status === 'Pending' ? `<span style="color:var(--muted2)">—</span>` : escHtml(pmLabel(p.payment_type||'—'))}</td>
       <td>
         <div class="action-cell" style="display:flex;gap:2px;align-items:center">
           <button class="act-btn" title="View" onclick="viewPurchaseDetails(${p.id})"><i class="fas fa-eye"></i></button>
@@ -21709,7 +21979,8 @@ function goToNewPurchase() {
   document.getElementById('pne-title').textContent = 'New Purchase Entry';
   document.getElementById('pne-subtitle').textContent = 'Local Purchase — grains, spices & other produce';
   document.getElementById('pn-no').value = '';
-  document.getElementById('pn-date').value = fmt_date(new Date());
+  document.getElementById('pn-date').value = cihDefaultDate();
+  PNE.payDateTouched = false;
   document.getElementById('pn-suppliertype').value = 'Farmer';
   document.getElementById('pn-refpo').value = '';
   document.getElementById('pn-weighingtype').value = 'Dharam Kanta';
@@ -21761,8 +22032,9 @@ function goToNewPurchase() {
   document.getElementById('pne-split-panel').style.display = 'none';
   document.getElementById('pne-split-rows').innerHTML = '';
   document.getElementById('pn-transactionno').value = '';
-  document.getElementById('pn-paydate').value = fmt_date(new Date());
+  document.getElementById('pn-paydate').value = document.getElementById('pn-date').value;
   document.getElementById('pn-notes').value = '';
+  if (cihTodayOutsideSession()) toast(`ℹ️ Today is outside the active session, so dates start at ${fmt_date_disp(GLOBAL_DATE_FROM)}`, 'info', 4500);
   document.getElementById('pn-attachment').value = '';
   document.getElementById('pne-supplier-summary').innerHTML = '<div class="pne-summary-empty">Select a supplier to see their purchase history.</div>';
   renderPNEItemsTable();
@@ -22160,6 +22432,7 @@ function calcPurchaseNewTotals() {
 
   const grand = +(taxable + gstAmt).toFixed(2);
   document.getElementById('pn-sum-grand').textContent = fmt_money(grand);
+  PNE.lastGrand = grand; // used by the overpayment check on save
 
   // Keep Amount Paid in sync with Payment Status — Paid always mirrors
   // the grand total; Pending is forced back to 0 (previously only Paid
@@ -22191,6 +22464,18 @@ function updatePNEPaymentModeVisibility(payStatus) {
   const wrap = document.getElementById('pn-paidfields-wrap');
   if (!wrap) return;
   wrap.style.display = (payStatus === 'Pending') ? 'none' : '';
+}
+
+// The payment date follows the purchase date until the user sets it themselves.
+function pneOnPurchaseDateChange() {
+  if (PNE.payDateTouched) return;
+  const pd = document.getElementById('pn-paydate');
+  if (pd) pd.value = document.getElementById('pn-date').value;
+}
+function pneOnPayDateChange() {
+  PNE.payDateTouched = true;
+  const d = document.getElementById('pn-date').value, pd = document.getElementById('pn-paydate').value;
+  if (d && pd && pd < d) toast('⚠️ Payment date is earlier than the purchase date — please check', 'warning', 4500);
 }
 
 function updatePNEPartialCard(grand, payStatus) {
@@ -22455,6 +22740,7 @@ async function editPurchase(id) {
     document.getElementById('pne-subtitle').textContent = p.purchase_no;
     document.getElementById('pn-no').value = p.purchase_no;
     document.getElementById('pn-date').value = p.purchase_date;
+    PNE.payDateTouched = true; // editing: never move a saved payment date on its own
     document.getElementById('pn-suppliertype').value = p.supplier_type || 'Farmer';
     document.getElementById('pn-refpo').value = p.reference_po_no || '';
     document.getElementById('pn-weighingtype').value = p.weighing_type || 'Dharam Kanta';
@@ -22754,6 +23040,14 @@ async function savePurchaseEntry(mode, btnEl) {
   if (purZeroQty) { toast('⚠️ Enter weight or quantity for all items', 'warning'); return; }
   const purZeroRate = PNE.items.find(it => !(parseFloat(it.rate) > 0));
   if (purZeroRate) { toast('⚠️ Rate must be greater than 0 for all items', 'warning'); return; }
+  {
+    const _paid = parseFloat(document.getElementById('pn-amountpaid').value) || 0;
+    const _grand = parseFloat(PNE.lastGrand);
+    if (document.getElementById('pn-paystatus').value !== 'Pending' && isFinite(_grand) && _paid > _grand + 0.01) {
+      toast(`⚠️ Amount paid (${fmt_money(_paid)}) is more than the bill total (${fmt_money(_grand)}). Please correct the amount.`, 'warning', 6000);
+      return;
+    }
+  }
 
   const attachment = await pneReadAttachment();
   const gstApplicable = document.getElementById('pn-gst-yes').classList.contains('active');
@@ -22859,6 +23153,7 @@ async function savePurchaseEntry(mode, btnEl) {
       // same tab state, it would incorrectly look like a retry of this one.
       PNE.idempotencyKey = crypto.randomUUID();
       consumeEditApproval(); toast('✅ Purchase saved!', 'success');
+      if (res.cash_book_warning) toast('⚠️ ' + res.cash_book_warning, 'warning', 8000);
     }
     const [r, prd, stk] = await Promise.all([api('api/purchases.php'), api('api/products.php'), api('api/stock.php')]);
     STATE.purchases = Array.isArray(r.data) ? r.data : STATE.purchases;
@@ -22937,7 +23232,7 @@ function pnePaymentHistoryTableHTML(paymentHistory, grandTotal) {
     const timeStr = dt && !isNaN(dt) ? dt.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true}) : '';
     return `<tr>
       <td style="padding:6px 8px;border:1px solid #ccc;white-space:nowrap">${dateStr}${timeStr ? ' ' + timeStr : ''}</td>
-      <td style="padding:6px 8px;border:1px solid #ccc">${escHtml(h.method||'—')}</td>
+      <td style="padding:6px 8px;border:1px solid #ccc">${escHtml(pmLabel(h.method||'—'))}</td>
       <td style="padding:6px 8px;border:1px solid #ccc">${escHtml(h.transaction_id||'—')}</td>
       <td style="padding:6px 8px;border:1px solid #ccc;text-align:right;white-space:nowrap">${fmt_money(h.amount)}</td>
       <td style="padding:6px 8px;border:1px solid #ccc">${escHtml(h.paid_by_name||'—')}</td>
@@ -23553,7 +23848,7 @@ async function openPaymodeDetail(type, mode) {
             // this amount is part of a larger split, not a pure payment.
             const chips = (x.is_split && x.breakdown && x.breakdown.length)
               ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${x.breakdown.map(b =>
-                  `<span style="font-size:10px;background:var(--bg);color:var(--muted);padding:1px 7px;border-radius:7px;font-weight:600">${escHtml(b.method)} ${fmt_money(b.amount)}</span>`
+                  `<span style="font-size:10px;background:var(--bg);color:var(--muted);padding:1px 7px;border-radius:7px;font-weight:600">${escHtml(pmLabel(b.method))} ${fmt_money(b.amount)}</span>`
                 ).join('')}</div>`
               : '';
             const splitBadge = x.is_split ? `<span style="font-size:9.5px;font-weight:700;color:#455A64;background:#ECEFF1;padding:1px 6px;border-radius:7px;margin-left:6px;vertical-align:middle">SPLIT</span>` : '';
@@ -23664,12 +23959,12 @@ async function renderFinanceReport() {
         const pct = (!isSplit && total) ? ((m.amount/total)*100).toFixed(2) : null;
         const chips = (isSplit && m.breakdown && m.breakdown.length)
           ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;padding-left:17px">${m.breakdown.map(b =>
-              `<span style="font-size:10.5px;background:var(--bg);color:${pmColors[b.method]||'#555'};padding:2px 8px;border-radius:8px;font-weight:600">${escHtml(b.method)} ${fmt_money(b.amount)}</span>`
+              `<span style="font-size:10.5px;background:var(--bg);color:${pmColors[b.method]||'#555'};padding:2px 8px;border-radius:8px;font-weight:600">${escHtml(pmLabel(b.method))} ${fmt_money(b.amount)}</span>`
             ).join('')}</div>`
           : '';
         return `<div style="${isSplit ? 'border-top:1px dashed var(--border);margin-top:6px;padding-top:10px' : ''}">
           <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;border-radius:6px;padding:3px 4px;margin:-3px -4px" onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background='transparent'" onclick="openPaymodeDetail('${type}','${escHtml(m.mode)}')" title="${isSplit ? 'Already counted inside its real methods above — click to see which transactions were split' : 'Click to see who — the transactions behind this total'}">
-            <span style="display:flex;align-items:center;gap:8px"><span style="width:9px;height:9px;border-radius:50%;background:${pmColors[m.mode]||'#889'}"></span>${escHtml(m.mode)}</span>
+            <span style="display:flex;align-items:center;gap:8px"><span style="width:9px;height:9px;border-radius:50%;background:${pmColors[m.mode]||'#889'}"></span>${escHtml(pmLabel(m.mode))}</span>
             <span><strong>${fmt_money(m.amount)}</strong> ${pct !== null ? `<span style="color:var(--muted);font-size:11px">(${pct}%)</span>` : ''}</span>
           </div>
           ${chips}
@@ -27248,7 +27543,7 @@ async function openRecordPurchasePayment(purchaseId) {
     document.getElementById('rpp-already').textContent = fmt_money(alreadyPaid);
     document.getElementById('rpp-remaining').textContent = fmt_money(remaining);
     document.getElementById('rpp-amount').value = remaining.toFixed(2);
-    document.getElementById('rpp-date').value = fmt_date(new Date());
+    document.getElementById('rpp-date').value = cihDefaultDate();
     document.getElementById('rpp-method').value = 'UPI';
     document.getElementById('rpp-txn').value = '';
     document.getElementById('rpp-notes').value = '';
@@ -27262,7 +27557,7 @@ async function openRecordPurchasePayment(purchaseId) {
         <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:var(--bg);border-radius:7px;font-size:12px">
           <div>
             <span style="font-weight:700">#${rows.length - i}</span>
-            <span style="color:var(--muted);margin-left:6px">${fmt_date_disp(h.payment_date)}${h.payment_date ? ' · ' + fmt_time_ampm(h.payment_date) : ''} · ${escHtml(h.method||'—')}</span>
+            <span style="color:var(--muted);margin-left:6px">${fmt_date_disp(h.payment_date)}${h.payment_date ? ' · ' + fmt_time_ampm(h.payment_date) : ''} · ${escHtml(pmLabel(h.method||'—'))}</span>
           </div>
           <strong style="font-family:var(--mono)">${fmt_money(h.amount)}</strong>
         </div>`).join('');
@@ -27292,6 +27587,17 @@ function updateRPPNotice() {
   const saveBtn = document.getElementById('rpp-save-btn');
   const stillDue = Math.max(0, remaining - amt);
 
+  if (amt > remaining + 0.004) {
+    notice.style.display = 'flex';
+    notice.style.background = '#FFEBEE';
+    notice.style.color = '#B71C1C';
+    noticeText.textContent = remaining > 0.004
+      ? `This is more than the ${fmt_money(remaining)} still due on this purchase.`
+      : 'This purchase is already fully paid.';
+    saveBtn.disabled = true;
+    return;
+  }
+  saveBtn.disabled = false;
   if (amt > 0 && amt < remaining - 0.004) {
     notice.style.display = 'flex';
     notice.style.background = '#FFF3E0';
@@ -27310,6 +27616,10 @@ async function saveRecordPurchasePayment() {
   if (!RPP_ACTIVE_PURCHASE) return;
   const amount = parseFloat(document.getElementById('rpp-amount').value) || 0;
   if (amount <= 0) { toast('⚠️ Enter an amount greater than 0', 'warning'); return; }
+  {
+    const _due = Math.max(0, (parseFloat(RPP_ACTIVE_PURCHASE.total) || 0) - (parseFloat(RPP_ACTIVE_PURCHASE.amount_paid) || 0));
+    if (amount > _due + 0.004) { toast(_due > 0.004 ? `⚠️ This payment is more than the ${fmt_money(_due)} still due` : '⚠️ This purchase is already fully paid', 'warning'); return; }
+  }
 
   const btn = document.getElementById('rpp-save-btn');
   if (btn) { btn.disabled = true; }
@@ -27390,7 +27700,7 @@ async function openRecordSalePayment(saleId) {
         <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:var(--bg);border-radius:7px;font-size:12px">
           <div>
             <span style="font-weight:700">#${rows.length - i}</span>
-            <span style="color:var(--muted);margin-left:6px">${fmt_date_disp(h.payment_date)}${h.payment_date ? ' · ' + fmt_time_ampm(h.payment_date) : ''} · ${escHtml(h.method||'—')}</span>
+            <span style="color:var(--muted);margin-left:6px">${fmt_date_disp(h.payment_date)}${h.payment_date ? ' · ' + fmt_time_ampm(h.payment_date) : ''} · ${escHtml(pmLabel(h.method||'—'))}</span>
           </div>
           <strong style="font-family:var(--mono)">${fmt_money(h.amount)}</strong>
         </div>`).join('');
@@ -27475,7 +27785,8 @@ async function deletePurchase(id) {
   });
   if (!conf.isConfirmed) return;
   try {
-    await api('api/purchases.php?id=' + id, 'DELETE');
+    const _del = await api('api/purchases.php?id=' + id, 'DELETE');
+    if (_del && _del.cash_book_warning) toast('⚠️ ' + _del.cash_book_warning, 'warning', 8000);
     STATE.purchases = STATE.purchases.filter(x => String(x.id) !== String(id));
     renderPurchases();
     toast('🗑️ Purchase deleted', 'info');
@@ -31503,11 +31814,6 @@ function populateWAPage() {
   setV('wa-tpl-recurring',wa.tpl_recurring || getDefaultWATpl('recurring'));
   setV('wa-tpl-partial', wa.tpl_partial || getDefaultWATpl('partial_receipt'));
   setV('wa-tpl-festival',wa.tpl_festival|| getDefaultWATpl('festival'));
-  if (wa.festival_sendto) setV('wa-send-to', wa.festival_sendto);
-  if (wa.festival_repeat) setV('wa-festival-repeat', wa.festival_repeat);
-  if (wa.festival_name)   setV('wa-festival', wa.festival_name);
-  if (wa.festival_img && !document.getElementById('wa-festival-img')?.value) setV('wa-festival-img', wa.festival_img);
-  if (wa.festival_schedule) setV('wa-festival-schedule', wa.festival_schedule);
 
   // Toggles
   setTog('twa1', wa.auto_inv     === '1');
@@ -32421,71 +32727,147 @@ function setWAMode(mode) {
 
 
 
-// ── Festival Campaign Save & Schedule ─────────────────────────
-window.saveFestivalCampaign = async function() {
-  const payload = {
-    wa_festival_tpl:      document.getElementById('wa-tpl-festival')?.value   || '',
-    wa_festival_sendto:   document.getElementById('wa-send-to')?.value        || 'all',
-    wa_festival_img:      document.getElementById('wa-festival-img')?.value   || '',
-    wa_festival_schedule: document.getElementById('wa-festival-schedule')?.value || '',
-    wa_festival_repeat:   document.getElementById('wa-festival-repeat')?.value || '',
-    wa_festival_name:     document.getElementById('wa-festival')?.value        || 'custom',
-    // the cron job reads the template name from settings too
-    wa_tpl_name_festival: (document.getElementById('tpl-name-festival')?.value || '').trim(),
-    wa_tpl_lang_festival: (document.getElementById('tpl-lang-festival')?.value || 'en_US').trim() || 'en_US',
-  };
-  const _img = festivalImageUrl();
-  if (_img && !/^https:\/\//i.test(_img)) { toast('⚠️ The image must be a public https:// link.', 'warning'); return; }
-  payload.wa_festival_img = _img;
-  if (payload.wa_festival_schedule && new Date(payload.wa_festival_schedule) <= new Date()) {
-    toast('⚠️ Pick a schedule time in the future (or leave it blank and use Send Now).', 'warning'); return;
-  }
-  try {
-    await api('api/settings.php', 'POST', payload);
-    // Store locally
-    if (!STATE.settings.wa) STATE.settings.wa = {};
-    STATE.settings.wa.festival_schedule = payload.wa_festival_schedule;
-    STATE.settings.wa.festival_repeat   = payload.wa_festival_repeat;
-    STATE.settings.wa.festival_sendto   = payload.wa_festival_sendto;
-    STATE.settings.wa.festival_img      = payload.wa_festival_img;
-    // Show confirmation
-    const schedTime = payload.wa_festival_schedule
-      ? ' — scheduled for ' + new Date(payload.wa_festival_schedule).toLocaleString(_moneyLocale(),{dateStyle:'medium',timeStyle:'short'})
-      : '';
-    toast('✅ Campaign saved!' + schedTime, 'success');
-    renderFestivalCampaigns();
-  } catch(e) { toast('❌ ' + e.message, 'error'); }
-};
+// ── Festival campaigns: saved list, per-occasion images, scheduling ─────────────
+// Campaigns are stored on the server (api/festival.php) and sent by api/wa_cron.php at their time.
+const FEST_LABELS = { diwali:'Diwali 🪔', holi:'Holi 🎨', eid:'Eid Mubarak 🌙', christmas:'Christmas 🎄', newyear:'New Year 🎊', independence:'Independence Day 🇮🇳', custom:'Custom' };
+// Ready-made greeting pictures (upload the "festival-img" folder next to index.php once).
+const FEST_DEFAULT_IMG = { diwali:'festival-img/diwali.png', holi:'festival-img/holi.png', eid:'festival-img/eid.png', christmas:'festival-img/christmas.png', newyear:'festival-img/newyear.png', independence:'festival-img/independence.png', custom:'festival-img/general.png' };
+// Festivals that fall on the same date every year (month, day) — these auto-fill a yearly schedule.
+const FEST_FIXED = { christmas:[12,25], newyear:[1,1], independence:[8,15] };
+window.FEST = window.FEST || { campaigns: [], images: {}, loaded: false };
 
-function renderFestivalCampaigns() {
+async function festivalLoad() {
+  try {
+    const r = await api('api/festival.php');
+    FEST.campaigns = (r && r.campaigns) || [];
+    FEST.images    = (r && r.images && !Array.isArray(r.images)) ? r.images : {};
+    FEST.loaded = true;
+  } catch (e) { FEST.loaded = true; }
+}
+function festivalShowPreview(url) {
+  const el = document.getElementById('wa-festival-img-preview'); if (!el) return;
+  if (!url) { el.innerHTML = ''; return; }
+  let abs = url; try { abs = new URL(url, location.href).href; } catch (e) {}
+  el.innerHTML = `<div style="display:inline-flex;align-items:center;gap:8px;padding:6px 10px;background:var(--bg);border:1px solid var(--border);border-radius:8px">
+    <img src="${escHtml(abs)}" style="height:44px;border-radius:4px" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'">
+    <span style="display:none;font-size:11px;color:var(--red)">Image not found — upload the festival-img folder or choose your own picture</span>
+    <span style="font-size:11px;color:var(--muted)">${escHtml(url.split('/').pop())}</span></div>`;
+}
+// Occasion changed: load that occasion's picture + greeting, and a yearly date for fixed-date festivals.
+window.festivalOccasionChanged = function() {
+  const occ = document.getElementById('wa-festival')?.value || 'custom';
+  const imgEl = document.getElementById('wa-festival-img');
+  if (imgEl) { imgEl.value = FEST.images[occ] || FEST_DEFAULT_IMG[occ] || ''; festivalShowPreview(imgEl.value); }
+  festivalPreset();
+  const schEl = document.getElementById('wa-festival-schedule'), repEl = document.getElementById('wa-festival-repeat');
+  if (schEl && !schEl.value && FEST_FIXED[occ]) {
+    const [mo, da] = FEST_FIXED[occ]; const now = new Date();
+    let y = now.getFullYear(); if (new Date(y, mo-1, da, 9, 0) <= now) y++;
+    const pad = n => String(n).padStart(2, '0');
+    schEl.value = `${y}-${pad(mo)}-${pad(da)}T09:00`;
+    if (repEl) repEl.value = 'yearly';
+    toast(`📅 Date set to ${da}/${mo}/${y} 9:00 AM, repeating every year — change it if you like`, 'info');
+  }
+};
+// Remember the picture chosen/uploaded for the current occasion.
+function festivalBindImage() {
+  const el = document.getElementById('wa-festival-img');
+  if (!el || el.dataset.bound) return; el.dataset.bound = '1';
+  let t;
+  el.addEventListener('input', () => {
+    festivalShowPreview(el.value.trim());
+    clearTimeout(t);
+    t = setTimeout(async () => {
+      const occ = document.getElementById('wa-festival')?.value || 'custom';
+      const v = el.value.trim();
+      if (v === (FEST.images[occ] || '')) return;
+      try { await api('api/festival.php', 'POST', { action: 'set_image', occasion: occ, url: v }); if (v) FEST.images[occ] = v; else delete FEST.images[occ]; } catch (e) {}
+    }, 700);
+  });
+}
+const _festFmt = d => { const t = new Date(String(d).replace(' ', 'T')); return isNaN(t) ? '—' : t.toLocaleString(_moneyLocale(), { dateStyle: 'medium', timeStyle: 'short' }); };
+const _festSendLbl = { all: 'All active clients', paid: 'Clients with paid invoices', active: 'Recent activity (90 days)' };
+
+window.saveFestivalCampaign = async function() {
+  const occ = document.getElementById('wa-festival')?.value || 'custom';
+  const custom = (document.getElementById('wa-festival-custom')?.value || '').trim();
+  const img = festivalImageUrl();
+  const schedule = document.getElementById('wa-festival-schedule')?.value || '';
+  if (!schedule) { toast('⚠️ Pick the date and time to send. (Leave this empty and use Send Now to send immediately.)', 'warning'); return; }
+  if (new Date(schedule) <= new Date()) { toast('⚠️ Pick a time in the future.', 'warning'); return; }
+  if (img && !/^https:\/\//i.test(img)) { toast('⚠️ The image must be a public https:// link.', 'warning'); return; }
+  const payload = {
+    action: 'save_campaign',
+    id: parseInt(document.getElementById('wa-festival-edit-id')?.value || '0') || 0,
+    occasion: occ,
+    name: (occ === 'custom' && custom) ? custom : (FEST_LABELS[occ] || occ).replace(/\s*[^\w\s].*$/u, '').trim() || occ,
+    message: document.getElementById('wa-tpl-festival')?.value || '',
+    image: img,
+    sendto: document.getElementById('wa-send-to')?.value || 'all',
+    schedule: schedule.replace('T', ' '),
+    repeat: document.getElementById('wa-festival-repeat')?.value || '',
+  };
+  try {
+    await api('api/festival.php', 'POST', payload);
+    await festivalLoad();
+    festivalResetForm(true);
+    toast('✅ Campaign saved — it will be sent automatically at ' + _festFmt(payload.schedule), 'success');
+    renderFestivalCampaigns();
+  } catch (e) { toast('❌ ' + e.message, 'error'); }
+};
+function festivalResetForm(keepOccasion) {
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+  set('wa-festival-edit-id', ''); set('wa-festival-schedule', ''); set('wa-festival-repeat', ''); set('wa-festival-custom', '');
+  const sv = document.getElementById('wa-festival-save-btn'); if (sv) sv.innerHTML = '<i class="fas fa-save"></i> Save Campaign';
+  const cn = document.getElementById('wa-festival-cancel-edit'); if (cn) cn.style.display = 'none';
+}
+window.festivalCancelEdit = function() { festivalResetForm(); };
+window.festivalEdit = function(id) {
+  const c = FEST.campaigns.find(x => String(x.id) === String(id)); if (!c) return;
+  const set = (i, v) => { const e = document.getElementById(i); if (e) e.value = v; };
+  set('wa-festival', FEST_LABELS[c.occasion] ? c.occasion : 'custom');
+  set('wa-festival-custom', c.occasion === 'custom' ? c.name : '');
+  set('wa-tpl-festival', c.message || ''); set('wa-festival-img', c.image || ''); festivalShowPreview(c.image || '');
+  set('wa-send-to', c.sendto || 'all'); set('wa-festival-repeat', c.repeat_mode || '');
+  set('wa-festival-schedule', c.schedule ? String(c.schedule).replace(' ', 'T').slice(0, 16) : '');
+  set('wa-festival-edit-id', c.id);
+  const sv = document.getElementById('wa-festival-save-btn'); if (sv) sv.innerHTML = '<i class="fas fa-save"></i> Update Campaign';
+  const cn = document.getElementById('wa-festival-cancel-edit'); if (cn) cn.style.display = '';
+  document.getElementById('wa-festival')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+window.festivalToggle = async function(id, active) {
+  try { await api('api/festival.php', 'POST', { action: 'toggle', id, active }); await festivalLoad(); renderFestivalCampaigns(); } catch (e) { toast('❌ ' + e.message, 'error'); }
+};
+window.festivalDelete = async function(id) {
+  if (!confirm('Delete this saved campaign?')) return;
+  try { await api('api/festival.php', 'POST', { action: 'delete_campaign', id }); await festivalLoad(); renderFestivalCampaigns(); toast('Campaign deleted', 'info'); } catch (e) { toast('❌ ' + e.message, 'error'); }
+};
+async function renderFestivalCampaigns() {
   const el = document.getElementById('wa-campaigns-list');
   if (!el) return;
-  const wa = STATE.settings.wa || {};
-  if (!wa.festival_schedule && !wa.festival_repeat) { el.innerHTML = ''; return; }
-  const schedTime = wa.festival_schedule
-    ? new Date(wa.festival_schedule).toLocaleString(_moneyLocale(),{dateStyle:'medium',timeStyle:'short'})
-    : 'Not scheduled';
-  el.innerHTML = `<div style="background:var(--teal-bg);border-radius:8px;padding:10px 14px;font-size:12px;border:1px solid var(--teal);margin-top:4px">
-    <div style="font-weight:700;color:var(--teal);margin-bottom:4px"><i class="fas fa-calendar-check"></i> Saved Campaign</div>
-    <div>📅 Schedule: <strong>${schedTime}</strong></div>
-    ${wa.festival_repeat ? `<div>🔁 Repeat: <strong>${wa.festival_repeat}</strong></div>` : ''}
-    <div>👥 Send to: <strong>${wa.festival_sendto || 'all clients'}</strong></div>
-    <button onclick="clearFestivalCampaign()" style="margin-top:8px;font-size:11px;padding:4px 10px;border:1px solid var(--red);color:var(--red);background:none;border-radius:6px;cursor:pointer">
-      <i class="fas fa-times"></i> Clear Campaign
-    </button>
-  </div>`;
+  festivalBindImage();
+  if (!FEST.loaded) await festivalLoad();
+  // first visit: show the default picture for the selected occasion
+  const imgEl = document.getElementById('wa-festival-img');
+  if (imgEl && !imgEl.value) { const occ = document.getElementById('wa-festival')?.value || 'diwali'; imgEl.value = FEST.images[occ] || FEST_DEFAULT_IMG[occ] || ''; }
+  if (imgEl) festivalShowPreview(imgEl.value);
+  if (!FEST.campaigns.length) { el.innerHTML = ''; return; }
+  const btn = 'font-size:11px;padding:4px 10px;border-radius:6px;cursor:pointer;background:none;border:1px solid ';
+  el.innerHTML = `<div style="font-weight:700;color:var(--teal);margin:4px 0 8px"><i class="fas fa-calendar-check"></i> Saved Campaigns</div>` + FEST.campaigns.map(c => {
+    const done = !c.schedule && !parseInt(c.active);
+    const paused = c.schedule && !parseInt(c.active);
+    const status = done ? '<span style="color:var(--muted)">✔ Finished</span>' : paused ? '<span style="color:var(--amber)">⏸ Paused</span>' : '<span style="color:var(--green)">● Active</span>';
+    return `<div style="background:var(--teal-bg);border-radius:8px;padding:10px 14px;font-size:12px;border:1px solid var(--border);margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div style="font-weight:700">${escHtml(c.name || c.occasion)} &nbsp; ${status}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${c.schedule ? `<button onclick="festivalEdit(${c.id})" style="${btn}var(--border);color:var(--text)"><i class="fas fa-pen"></i> Edit</button>` : ''}
+          ${c.schedule ? `<button onclick="festivalToggle(${c.id},${parseInt(c.active) ? 0 : 1})" style="${btn}var(--border);color:var(--text)">${parseInt(c.active) ? 'Pause' : 'Resume'}</button>` : ''}
+          <button onclick="festivalDelete(${c.id})" style="${btn}var(--red);color:var(--red)"><i class="fas fa-trash"></i> Delete</button></div></div>
+      <div style="margin-top:4px;color:var(--muted)">${c.schedule ? '📅 ' + _festFmt(c.schedule) : '📅 —'}${c.repeat_mode ? ' · 🔁 ' + c.repeat_mode : ''} · 👥 ${_festSendLbl[c.sendto] || 'All'}${c.image ? ' · 🖼 image' : ''}</div>
+      ${c.last_run ? `<div style="margin-top:2px;color:var(--muted)">Last sent: ${_festFmt(c.last_run)}${c.last_result ? ' — ' + escHtml(c.last_result) : ''}</div>` : ''}
+    </div>`;
+  }).join('');
 }
-
-window.clearFestivalCampaign = async function() {
-  try {
-    await api('api/settings.php','POST',{wa_festival_schedule:'',wa_festival_repeat:''});
-    if (STATE.settings.wa) { STATE.settings.wa.festival_schedule=''; STATE.settings.wa.festival_repeat=''; }
-    document.getElementById('wa-festival-schedule').value = '';
-    document.getElementById('wa-festival-repeat').value   = '';
-    renderFestivalCampaigns();
-    toast('Campaign cleared','info');
-  } catch(e) { toast('❌ '+e.message,'error'); }
-};
 
 
 // ── Auto-save invoice draft (bank details changes; notes/tnc now come from Settings) ──
@@ -32716,6 +33098,9 @@ async function loadFeatureData() {
     remindedAt:  p.reminded_at
   }));
     if (remR.value?.settings) STATE._remSettings = remR.value.settings;
+    STATE.remPauses   = remR.value.pauses || [];   // active 'pause reminders' entries
+    if (typeof welcomeSettingsLoad === 'function') welcomeSettingsLoad();
+    STATE.canRemPause = !!remR.value.can_pause;
     // Also seed from settings table (before_days etc saved there by saveReminderSettings)
     if (!STATE._remSettings || !STATE._remSettings.before_days) {
       const cfg = STATE.settings || {};
@@ -32890,6 +33275,22 @@ function exportAgingCSV() {
 // — owner/super_admin always pass. See SERVER.canCihEdit/canCihDelete.
 // ══════════════════════════════════════════════════════════════
 let CIH_GDR_WAS_ACTIVE = false; // tracks previous render, same restore-on-OFF fix as Finance Report/Stock History
+let CIH_IS_OWNER_API = null; // set from the server (is_owner); falls back to the logged-in role until then
+function cihIsOwnerUI() {
+  return CIH_IS_OWNER_API !== null ? CIH_IS_OWNER_API : ['owner', 'super_admin'].includes(SERVER.user?.role);
+}
+// A new Cash Book / purchase / expense date should not default to "today" when today is outside the
+// session being worked in — start at the session's first day instead.
+function cihDefaultDate() {
+  const t = fmt_date(new Date());
+  if (GLOBAL_DATE_ACTIVE && GLOBAL_DATE_FROM && GLOBAL_DATE_TO && (t < GLOBAL_DATE_FROM || t > GLOBAL_DATE_TO)) return GLOBAL_DATE_FROM;
+  return t;
+}
+function cihTodayOutsideSession() {
+  const t = fmt_date(new Date());
+  return !!(GLOBAL_DATE_ACTIVE && GLOBAL_DATE_FROM && GLOBAL_DATE_TO && (t < GLOBAL_DATE_FROM || t > GLOBAL_DATE_TO));
+}
+let CIH_LAST_CARRIED = null;
 let CIH_SESSION_ALREADY_CARRIED = false; // true when the active session was already carried forward AND the strict restriction is on
 
 async function renderCashInHand() {
@@ -32898,7 +33299,7 @@ async function renderCashInHand() {
   const cfBtn = document.getElementById('cih-carryforward-btn');
   if (addBtn) addBtn.style.display = SERVER.canCihEdit ? '' : 'none';
   if (corrBtn) corrBtn.style.display = SERVER.canCihDelete ? '' : 'none';
-  if (cfBtn) cfBtn.style.display = SERVER.canCihEdit ? '' : 'none';
+  if (cfBtn) cfBtn.style.display = (SERVER.canCihEdit && cihIsOwnerUI()) ? '' : 'none'; // carry forward is owner-only
 
   // Default the period filter to May 1 (this year) → today, the first time
   // the page opens — unless the Global Date Range is active, in which case
@@ -32934,9 +33335,9 @@ async function renderCashInHand() {
     // number that would rarely ever be zero.
     const balLabelEl = document.getElementById('cih-balance-label');
     if (GLOBAL_DATE_ACTIVE) {
-      if (balLabelEl) balLabelEl.textContent = `Net for Session (${fmt_date_disp(GLOBAL_DATE_FROM)} – ${fmt_date_disp(GLOBAL_DATE_TO)})`;
-      // Actual value + card styling is set by renderCashInHandBreakdown()
-      // below, which already fetches Total In/Out for this exact range.
+      if (balLabelEl) balLabelEl.textContent = `Closing Balance — Session (${fmt_date_disp(GLOBAL_DATE_FROM)} – ${fmt_date_disp(GLOBAL_DATE_TO)})`;
+      // Actual value + card styling is set by loadCihLedger() below,
+      // from the session summary the server returns for this exact range.
     } else {
       const r = await api('api/cash_in_hand.php?limit=1');
       const bal = parseFloat(r.balance) || 0;
@@ -32993,12 +33394,22 @@ async function loadCihLedger(offset = 0) {
     const qs = `limit=${CIH_PAGE_SIZE}&offset=${offset}` + (from ? `&from=${from}` : '') + (to ? `&to=${to}` : '') + `&include_expenses=${showExp}`;
     const r = await api(`api/cash_in_hand.php?${qs}`);
     CIH_LATEST_ID = r.latest_id || 0;
+    if (typeof r.is_owner === 'boolean') {
+      CIH_IS_OWNER_API = r.is_owner;
+      const cfB = document.getElementById('cih-carryforward-btn');
+      if (cfB) cfB.style.display = (SERVER.canCihEdit && r.is_owner) ? '' : 'none';
+    }
+    if (offset === 0 && r.summary) renderCihSummary(r.summary, r.incoming);
     const rows = r.data || [];
     if (offset === 0) CIH_LEDGER_ROWS = rows; else CIH_LEDGER_ROWS = CIH_LEDGER_ROWS.concat(rows);
     const rowsHtml = rows.map(l => {
       const amt = parseFloat(l.amount)||0;
       const isIn = l.direction === 'in';
-      const typeLabel = { topup:'Top-up', purchase:'Purchase', expense:'Expense', adjustment:'Adjustment', carry_forward:'Carried Forward' }[l.type] || l.type;
+      let typeLabel = { topup:'Cash Added', purchase:'Purchase', expense:'Expense', adjustment:'Adjustment', carry_forward:'Brought Forward' }[l.type] || l.type;
+      const rt = l.reference_type || '';
+      if (rt === 'carry_out')      typeLabel = l.type === 'adjustment' ? 'Carry Forward Undone' : 'Carried Forward';
+      else if (rt === 'carry_in')  typeLabel = l.type === 'adjustment' ? 'Carry Forward Undone' : 'Brought Forward';
+      else if (l.type === 'adjustment' && /^Reversal:/i.test(l.note || '')) typeLabel = 'Reversal';
       const typeColor  = isIn ? '#00897B' : '#E53935';
       const canEdit = SERVER.canCihEdit && l.type === 'topup' && Number(l.id) === CIH_LATEST_ID;
       return `<tr>
@@ -33029,6 +33440,40 @@ async function loadCihLedger(offset = 0) {
     if (moreBtn) moreBtn.style.display = (offset + rows.length) < r.total ? '' : 'none';
   } catch(e) { toast('❌ ' + e.message, 'error'); }
 }
+function renderCihSummary(sm, incoming) {
+  const set = (id, v, col) => { const e = document.getElementById(id); if (e) { e.textContent = fmt_money(v); if (col) e.style.color = col; } };
+  set('cih-sum-opening',  sm.opening);
+  set('cih-sum-receipts', sm.receipts);
+  set('cih-sum-payments', sm.payments);
+  set('cih-sum-carried',  sm.carried);
+  set('cih-sum-closing',  sm.closing, sm.closing < 0 ? '#E53935' : '#1565C0');
+  const sub = document.getElementById('cih-sum-opening-sub');
+  if (sub) sub.textContent = incoming ? `From ${incoming.source_name}` : (sm.opening ? 'Brought forward' : 'Nothing brought forward');
+  // In session mode the big balance card shows this session's closing balance.
+  if (GLOBAL_DATE_ACTIVE) {
+    CIH_CURRENT_BALANCE = sm.closing;
+    const balEl = document.getElementById('cih-balance');
+    if (balEl) { balEl.textContent = fmt_money(sm.closing); balEl.style.color = sm.closing < 0 ? '#E53935' : 'var(--teal)'; }
+    const flagEl = document.getElementById('cih-negative-flag');
+    if (flagEl) flagEl.style.display = sm.closing < 0 ? 'inline-block' : 'none';
+  }
+}
+
+function renderCihCarriedBanner(cc) {
+  const el = document.getElementById('cih-carried-banner');
+  if (!el) return;
+  CIH_LAST_CARRIED = (cc && cc.carried) ? cc : null;
+  if (!cc || !cc.carried) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const where = cc.target_name ? ` to <strong>${escHtml(cc.target_name)}</strong>` : '';
+  const when = cc.when ? ` on ${fmt_date_disp(String(cc.when).slice(0, 10))}` : '';
+  const undo = (cc.can_undo && cc.transfer_id)
+    ? ` <button class="btn btn-outline" style="font-size:11.5px;padding:3px 10px;margin-left:8px" onclick="openUndoCarryForward(${Number(cc.transfer_id)})"><i class="fas fa-rotate-left"></i> Undo</button>` : '';
+  el.style.display = 'block';
+  el.innerHTML = `<i class="fas fa-right-left"></i> <strong>Already forwarded</strong> — ${fmt_money(Math.abs(cc.amount))}${where}${when} by ${escHtml(cc.by_name || 'someone')}. Nothing is left to spend in this session. `
+    + `<a href="#" onclick="document.getElementById('cih-tbody').scrollIntoView({behavior:'smooth'});return false" style="color:#1565C0;font-weight:700">View entry</a>${undo}`
+    + (cc.legacy ? '<div style="font-weight:500;font-size:11.5px;margin-top:4px">This was recorded the older way and cannot be undone here.</div>' : '');
+}
+
 function loadCihLedgerMore() { loadCihLedger(CIH_LEDGER_OFFSET + CIH_PAGE_SIZE); }
 
 async function renderCashInHandBreakdown() {
@@ -33042,16 +33487,8 @@ async function renderCashInHandBreakdown() {
   CIH_SESSION_ALREADY_CARRIED = false;
   try {
     const cc = await api(`api/cash_in_hand.php?check_carried=1&to=${to}`);
-    const bannerEl = document.getElementById('cih-carried-banner');
-    if (cc.carried) {
-      CIH_SESSION_ALREADY_CARRIED = !!cc.restrict_enabled;
-      if (bannerEl) {
-        bannerEl.style.display = 'block';
-        bannerEl.innerHTML = `<i class="fas fa-right-left"></i> This session's closing balance (₹${Math.abs(cc.amount).toLocaleString('en-IN',{minimumFractionDigits:2})}) was already carried forward on ${fmt_date_disp(cc.when)} by ${escHtml(cc.by_name)} — treat this as already used, not available.`;
-      }
-    } else if (bannerEl) {
-      bannerEl.style.display = 'none';
-    }
+    CIH_SESSION_ALREADY_CARRIED = !!(cc.carried && cc.restrict_enabled);
+    renderCihCarriedBanner(cc);
   } catch(e) { /* non-fatal — banner just won't show */ }
   const addBtn2 = document.getElementById('cih-addfunds-btn');
   const corrBtn2 = document.getElementById('cih-correction-btn');
@@ -33062,26 +33499,6 @@ async function renderCashInHandBreakdown() {
 
   try {
     const r = await api(`api/cash_in_hand.php?breakdown=1&from=${from}&to=${to}`);
-    const totalIn = parseFloat(r.total_in) || 0;
-    const totalOut = parseFloat(r.total_out) || 0;
-    const inEl = document.getElementById('cih-total-in');
-    const outEl = document.getElementById('cih-total-out');
-    if (inEl) inEl.textContent = fmt_money(totalIn);
-    if (outEl) outEl.textContent = fmt_money(totalOut);
-
-    const remaining = totalIn - totalOut;
-    const remEl = document.getElementById('cih-remaining-balance');
-    if (remEl) { remEl.textContent = fmt_money(remaining); remEl.style.color = remaining < 0 ? '#E53935' : '#1565C0'; }
-
-    if (GLOBAL_DATE_ACTIVE) {
-      const netBal = totalIn - totalOut;
-      CIH_CURRENT_BALANCE = netBal;
-      const balEl = document.getElementById('cih-balance');
-      if (balEl) { balEl.textContent = fmt_money(netBal); balEl.style.color = netBal < 0 ? '#E53935' : 'var(--teal)'; }
-      const flagEl = document.getElementById('cih-negative-flag');
-      if (flagEl) flagEl.style.display = netBal < 0 ? 'inline-block' : 'none';
-    }
-
     const breakdown = r.breakdown || [];
     const chartEl = document.getElementById('cih-breakdown-chart');
     const emptyEl = document.getElementById('cih-chart-empty');
@@ -33127,8 +33544,8 @@ async function renderCashInHandBreakdown() {
 let CIH_CURRENT_BALANCE = 0; // cached from the last balance fetch, used by the Add Funds / Correction live previews
 
 function openAddFundsModal() {
-  if (!SERVER.canCihEdit) { toast('⚠️ You don\'t have permission to add funds to Cash in Hand', 'warning'); return; }
-  document.getElementById('cih-af-date').value = fmt_date(new Date());
+  if (!SERVER.canCihEdit) { toast('⚠️ You don\'t have permission to add cash to the Cash Book', 'warning'); return; }
+  document.getElementById('cih-af-date').value = cihDefaultDate();
   document.getElementById('cih-af-amount').value = '';
   document.getElementById('cih-af-note').value = '';
   _cihUpdateAddFundsPreview();
@@ -33151,8 +33568,9 @@ async function saveAddFunds() {
   const btn = document.getElementById('cih-af-save-btn');
   if (btn) { if (btn.disabled) return; btn.disabled = true; }
   try {
-    await api('api/cash_in_hand.php?action=topup', 'POST', payload);
-    toast('✅ Funds added!', 'success');
+    const tr = await api('api/cash_in_hand.php?action=topup', 'POST', payload);
+    toast('✅ Cash added to the Cash Book', 'success');
+    if (tr && tr.date_adjusted) toast(`ℹ️ Dated ${fmt_date_disp(tr.entry_date)} so it stays inside the active session`, 'info', 5000);
     closeModal('modal-addfunds');
     renderCashInHand();
   } catch(e) { toast('❌ ' + e.message, 'error'); }
@@ -33197,7 +33615,7 @@ async function checkCihRestrictionBanner(selectId, bannerId) {
     if (cc.carried) {
       banner.style.display = 'block';
       const blocked = !!cc.restrict_enabled;
-      banner.innerHTML = `<i class="fas fa-triangle-exclamation"></i> This session's Cash in Hand balance (₹${Math.abs(cc.amount).toLocaleString('en-IN',{minimumFractionDigits:2})}) was already carried forward on ${fmt_date_disp(cc.when)} by ${escHtml(cc.by_name)}.` +
+      banner.innerHTML = `<i class="fas fa-triangle-exclamation"></i> This session's Cash Book balance (₹${Math.abs(cc.amount).toLocaleString('en-IN',{minimumFractionDigits:2})}) was already carried forward on ${fmt_date_disp(cc.when)} by ${escHtml(cc.by_name)}.` +
         (blocked ? ' <strong>This payment method is blocked for this session</strong> — turn off the restriction in Settings if genuinely needed.' : ' Using it is still allowed since the restriction is currently off in Settings.');
     } else {
       banner.style.display = 'none';
@@ -33205,73 +33623,147 @@ async function checkCihRestrictionBanner(selectId, bannerId) {
   } catch(e) { if (myReqId === _cihBannerReqId) banner.style.display = 'none'; }
 }
 
-function openCarryForwardModal() {
+let CF_OPTIONS = [];
+async function openCarryForwardModal() {
+  if (!cihIsOwnerUI()) { toast('⚠️ Only the owner can carry forward the Cash Book balance', 'warning'); return; }
   if (!GLOBAL_DATE_ACTIVE || !GLOBAL_ACTIVE_PRESET_ID) {
     toast('⚠️ Activate a session first (Settings → Date Range Presets) — carry forward moves a balance INTO the currently active session', 'warning');
     return;
   }
-  const activePreset = GLOBAL_DATE_PRESETS.find(p => p.id === GLOBAL_ACTIVE_PRESET_ID);
   const sel = document.getElementById('cf-source-session');
-  const otherPresets = GLOBAL_DATE_PRESETS.filter(p => p.id !== GLOBAL_ACTIVE_PRESET_ID);
-  sel.innerHTML = '<option value="">— Select a session —</option>' +
-    otherPresets.map(p => `<option value="${p.id}">${escHtml(p.name)} (${fmt_date_disp(p.from)} – ${fmt_date_disp(p.to)})</option>`).join('');
-  document.getElementById('cf-target-name').textContent = activePreset ? activePreset.name : 'current session';
+  const field = document.getElementById('cf-field');
+  const none = document.getElementById('cf-none');
+  const reasons = document.getElementById('cf-reasons');
+  const note = document.getElementById('cf-target-note');
+  const btn = document.getElementById('cf-confirm-btn');
+  // Reset EVERY time the modal opens — the button used to stay on
+  // "Transferring…" after a successful transfer.
+  btn.disabled = true; btn.innerHTML = '<i class="fas fa-check"></i> Confirm Transfer';
   document.getElementById('cf-preview').style.display = 'none';
-  document.getElementById('cf-confirm-btn').disabled = true;
+  none.style.display = 'none'; reasons.style.display = 'none'; reasons.innerHTML = '';
+  field.style.display = ''; note.style.display = '';
+  sel.innerHTML = '<option value="">Loading…</option>';
+  const activePreset = GLOBAL_DATE_PRESETS.find(p => p.id === GLOBAL_ACTIVE_PRESET_ID);
+  document.getElementById('cf-target-name').textContent = activePreset ? activePreset.name : 'current session';
   openModal('modal-carryforward');
+  try {
+    const r = await api('api/cash_in_hand.php?carry_options=1');
+    CIH_IS_OWNER_API = !!r.is_owner;
+    if (!r.is_owner) { closeModal('modal-carryforward'); toast('⚠️ Only the owner can carry forward the Cash Book balance', 'warning'); return; }
+    CF_OPTIONS = r.options || [];
+    if (r.target) document.getElementById('cf-target-name').textContent = r.target.name;
+    if (!r.target || !CF_OPTIONS.length) {
+      // Never offer a later session as a source.
+      field.style.display = 'none'; note.style.display = 'none';
+      none.style.display = 'block';
+      none.innerHTML = '<i class="fas fa-circle-info" style="color:#1565C0"></i> ' + escHtml(r.message || 'No previous session to carry forward from.');
+      return;
+    }
+    const tail = o => o.status === 'ready' ? ` — ${fmt_money(o.closing)}`
+      : (o.status === 'forwarded' ? ' — already forwarded' : (o.status === 'empty' ? ' — nothing to carry' : ' — carry an earlier one first'));
+    sel.innerHTML = '<option value="">— Select a session —</option>' + CF_OPTIONS.map(o =>
+      `<option value="${escHtml(o.id)}"${o.status === 'ready' ? '' : ' disabled'}>${escHtml(o.name)} (${fmt_date_disp(o.from)} – ${fmt_date_disp(o.to)})${tail(o)}</option>`).join('');
+    const notReady = CF_OPTIONS.filter(o => o.status !== 'ready');
+    if (notReady.length) {
+      reasons.style.display = 'block';
+      reasons.innerHTML = notReady.map(o => `<div><i class="fas fa-lock" style="font-size:10px"></i> <strong>${escHtml(o.name)}</strong>: ${escHtml(o.reason)}</div>`).join('');
+    }
+    const ready = CF_OPTIONS.filter(o => o.status === 'ready');
+    if (ready.length === 1) { sel.value = ready[0].id; onCarryForwardSourceChange(); }
+  } catch(e) { closeModal('modal-carryforward'); toast('❌ ' + e.message, 'error'); }
 }
 
-async function onCarryForwardSourceChange() {
+function onCarryForwardSourceChange() {
   const sourceId = document.getElementById('cf-source-session').value;
   const previewEl = document.getElementById('cf-preview');
   const confirmBtn = document.getElementById('cf-confirm-btn');
-  if (!sourceId) { previewEl.style.display = 'none'; confirmBtn.disabled = true; return; }
-
-  const source = GLOBAL_DATE_PRESETS.find(p => p.id === sourceId);
-  if (!source) return;
-  try {
-    const r = await api(`api/cash_in_hand.php?limit=1&to=${source.to}`);
-    const bal = parseFloat(r.balance_as_of) || 0;
-    document.getElementById('cf-preview-amount').textContent = fmt_money(bal);
-    document.getElementById('cf-preview-amount').style.color = bal < 0 ? '#E53935' : '#1565C0';
-    document.getElementById('cf-preview-date').textContent = `As of ${fmt_date_disp(source.to)}, end of "${source.name}"`;
-    previewEl.style.display = 'block';
-    confirmBtn.disabled = Math.abs(bal) < 0.01;
-    if (Math.abs(bal) < 0.01) document.getElementById('cf-preview-date').textContent += ' — nothing to carry forward';
-  } catch(e) { toast('❌ ' + e.message, 'error'); }
+  const o = CF_OPTIONS.find(x => String(x.id) === String(sourceId));
+  if (!o || o.status !== 'ready') { previewEl.style.display = 'none'; confirmBtn.disabled = true; return; }
+  const bal = parseFloat(o.closing) || 0;
+  document.getElementById('cf-preview-amount').textContent = fmt_money(bal);
+  document.getElementById('cf-preview-amount').style.color = bal < 0 ? '#E53935' : '#1565C0';
+  document.getElementById('cf-preview-date').textContent = `As of ${fmt_date_disp(o.to)}, end of "${o.name}"`;
+  previewEl.style.display = 'block';
+  confirmBtn.disabled = Math.abs(bal) < 0.01;
 }
 
 async function confirmCarryForward() {
   const sourceId = document.getElementById('cf-source-session').value;
-  const source = GLOBAL_DATE_PRESETS.find(p => p.id === sourceId);
+  const o = CF_OPTIONS.find(x => String(x.id) === String(sourceId));
   const activePreset = GLOBAL_DATE_PRESETS.find(p => p.id === GLOBAL_ACTIVE_PRESET_ID);
-  if (!source || !activePreset) return;
-
+  if (!o || !activePreset) return;
   const btn = document.getElementById('cf-confirm-btn');
+  if (btn.disabled) return; // double-click guard
   btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Transferring…';
   try {
     const r = await api('api/cash_in_hand.php?action=carry_forward', 'POST', {
-      source_to_date: source.to,
+      source_to_date: o.to,
       entry_date: activePreset.from,
-      source_session_name: source.name,
+      source_preset_id: o.id,
+      source_session_name: o.name,
     });
     closeModal('modal-carryforward');
-    toast(`✅ ₹${Math.abs(r.amount).toLocaleString('en-IN',{minimumFractionDigits:2})} carried forward from "${source.name}"`, 'success');
+    toast(`✅ ${fmt_money(Math.abs(r.amount))} carried forward from "${o.name}"`, 'success');
     renderCashInHand();
   } catch(e) {
     toast('❌ ' + e.message, 'error');
-    btn.disabled = false; btn.innerHTML = '<i class="fas fa-check"></i> Confirm Transfer';
+  } finally {
+    btn.innerHTML = '<i class="fas fa-check"></i> Confirm Transfer';
+    btn.disabled = true; // re-enabled when the modal is opened again and a session is chosen
+  }
+}
+
+// ── Undo a carry forward (owner only). Asks for a reason; if the receiving
+// session has already spent part of the money, the server asks us to confirm.
+let CF_UNDO_CONFIRM = false;
+function openUndoCarryForward(id) {
+  if (!cihIsOwnerUI()) { toast('⚠️ Only the owner can undo a carry forward', 'warning'); return; }
+  const cc = CIH_LAST_CARRIED;
+  document.getElementById('cf-undo-id').value = id;
+  document.getElementById('cf-undo-reason').value = '';
+  document.getElementById('cf-undo-warn').style.display = 'none';
+  CF_UNDO_CONFIRM = false;
+  const btn = document.getElementById('cf-undo-btn');
+  btn.disabled = false; btn.innerHTML = '<i class="fas fa-rotate-left"></i> Undo Carry Forward';
+  document.getElementById('cf-undo-summary').innerHTML = cc
+    ? `${fmt_money(Math.abs(cc.amount))} was carried forward${cc.target_name ? ' to <strong>' + escHtml(cc.target_name) + '</strong>' : ''}. Undoing puts it back in this session and removes it from the other one.`
+    : 'This puts the money back in this session and removes it from the session it went to.';
+  openModal('modal-cf-undo');
+}
+async function confirmUndoCarryForward() {
+  const id = parseInt(document.getElementById('cf-undo-id').value, 10);
+  const reason = document.getElementById('cf-undo-reason').value.trim();
+  if (!reason) { toast('⚠️ Please give a reason for undoing this carry forward', 'warning'); return; }
+  const btn = document.getElementById('cf-undo-btn');
+  if (btn.disabled) return;
+  btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Undoing…';
+  try {
+    await api('api/cash_in_hand.php?action=undo_carry_forward', 'POST', { transfer_id: id, reason, confirm: CF_UNDO_CONFIRM });
+    closeModal('modal-cf-undo');
+    toast('✅ Carry forward undone — the balance is back in this session', 'success');
+    renderCashInHand();
+  } catch(e) {
+    if (e.data && e.data.needs_confirm) {
+      CF_UNDO_CONFIRM = true;
+      const w = document.getElementById('cf-undo-warn');
+      w.textContent = e.message; w.style.display = 'block';
+      btn.innerHTML = '<i class="fas fa-rotate-left"></i> Undo anyway';
+    } else {
+      toast('❌ ' + e.message, 'error');
+      btn.innerHTML = '<i class="fas fa-rotate-left"></i> Undo Carry Forward';
+    }
+    btn.disabled = false;
   }
 }
 
 function openCorrectionModal() {
-  if (!SERVER.canCihDelete) { toast('⚠️ You don\'t have permission to add corrections to Cash in Hand', 'warning'); return; }
-  cihEditWithApproval('cash_in_hand_correction', 1, 'Cash in Hand — Add Correction', _openCorrectionModalReal);
+  if (!SERVER.canCihDelete) { toast('⚠️ You don\'t have permission to add corrections to the Cash Book', 'warning'); return; }
+  cihEditWithApproval('cash_in_hand_correction', 1, 'Cash Book — Add Correction', _openCorrectionModalReal);
 }
 let CIH_CORR_DIRECTION = 'add'; // 'add' or 'remove' — set via the toggle buttons
 
 function _openCorrectionModalReal() {
-  document.getElementById('cih-corr-date').value = fmt_date(new Date());
+  document.getElementById('cih-corr-date').value = cihDefaultDate();
   document.getElementById('cih-corr-amount').value = '';
   document.getElementById('cih-corr-note').value = '';
   _cihSetCorrDirection('add');
@@ -33309,8 +33801,9 @@ async function saveCihCorrection() {
   const btn = document.getElementById('cih-corr-save-btn');
   if (btn) { if (btn.disabled) return; btn.disabled = true; }
   try {
-    await api('api/cash_in_hand.php?action=correction', 'POST', payload);
+    const cr = await api('api/cash_in_hand.php?action=correction', 'POST', payload);
     toast('✅ Correction added!', 'success');
+    if (cr && cr.date_adjusted) toast(`ℹ️ Dated ${fmt_date_disp(cr.entry_date)} so it stays inside the active session`, 'info', 5000);
     closeModal('modal-cih-correction');
     consumeEditApproval();
     renderCashInHand();
@@ -33331,7 +33824,7 @@ function openCihEditTopup(id, canEdit) {
   }
   const entry = CIH_LEDGER_ROWS.find(l => Number(l.id) === Number(id));
   if (!entry) { toast('⚠️ Could not find that entry — try refreshing the page', 'warning'); return; }
-  cihEditWithApproval('cash_in_hand', id, `Cash in Hand top-up (${fmt_money(parseFloat(entry.amount)||0)})`, () => _openCihEditTopupReal(id, entry));
+  cihEditWithApproval('cash_in_hand', id, `Cash Book top-up (${fmt_money(parseFloat(entry.amount)||0)})`, () => _openCihEditTopupReal(id, entry));
 }
 function _openCihEditTopupReal(id, entry) {
   CIH_EDITING_ID = id;
@@ -33372,8 +33865,8 @@ async function refreshCashInHandDashboardWidget() {
     if (GLOBAL_DATE_ACTIVE) {
       // Same as the Cash in Hand page itself: period net (Total In − Total
       // Out) when the global filter is active, so an empty period reads ₹0.
-      const r = await api(`api/cash_in_hand.php?breakdown=1&from=${GLOBAL_DATE_FROM}&to=${GLOBAL_DATE_TO}`);
-      bal = (parseFloat(r.total_in) || 0) - (parseFloat(r.total_out) || 0);
+      const r = await api(`api/cash_in_hand.php?limit=1&from=${GLOBAL_DATE_FROM}&to=${GLOBAL_DATE_TO}`);
+      bal = r.summary ? (parseFloat(r.summary.closing) || 0) : 0;
     } else {
       const r = await api('api/cash_in_hand.php?limit=1');
       bal = parseFloat(r.balance) || 0;
@@ -33707,12 +34200,12 @@ function _renderExpTable() {
       <td>${exp.date||'—'}${exp.created_at ? `<div style="font-size:10.5px;color:var(--muted);margin-top:2px">${fmtTimeOnly(exp.created_at)}</div>` : ''}</td>
       <td><span style="padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:${pastelBg(col)};color:${col}">${exp.category||'—'}</span></td>
       <td style="font-weight:600">${exp.vendor||'—'}${exp.source === 'credit' ? `<div style="margin-top:2px"><span onclick="viewCreditEntrySource(${exp.credit_entry_id})" style="display:inline-block;font-size:9.5px;font-weight:700;color:#7B1FA2;background:#f3e5f5;padding:2px 7px;border-radius:8px;cursor:pointer" title="Click to see the originating credit entry"><i class="fas fa-hand-holding-dollar" style="font-size:8px;margin-right:3px"></i>Via Credit</span></div>` : ''}</td>
-      <td>${exp.method ? `<span style="padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:${pastelBg(methodCol)};color:${methodCol}">${escHtml(exp.method)}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
+      <td>${exp.method ? `<span style="padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:${pastelBg(methodCol)};color:${methodCol}">${escHtml(pmLabel(exp.method))}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
       <td style="font-family:var(--mono);font-weight:700;color:#C62828">${fmt_money(exp.amount||0)}</td>
       <td style="color:var(--muted);font-size:12px">${exp.notes||'—'}</td>
       <td>
         ${isLocked
-          ? `<button disabled title="${exp.source === 'credit' ? 'From a Credit entry' : 'Cash in Hand'} — delete and re-add to change this" style="padding:4px 8px;background:var(--bg);color:var(--muted);border:1px solid var(--border);border-radius:6px;font-size:11px;margin-right:4px;opacity:.55;cursor:not-allowed"><i class="fas fa-lock"></i></button>`
+          ? `<button disabled title="${exp.source === 'credit' ? 'From a Credit entry' : 'Cash Book'} — delete and re-add to change this" style="padding:4px 8px;background:var(--bg);color:var(--muted);border:1px solid var(--border);border-radius:6px;font-size:11px;margin-right:4px;opacity:.55;cursor:not-allowed"><i class="fas fa-lock"></i></button>`
           : `<button onclick="editWithApproval('expense','${exp.id}','Expense — ${escHtml((exp.vendor||'#'+exp.id).replace(/'/g,"\\'"))} (${fmt_money(exp.amount||0)})',()=>editExpense('${exp.id}'))" style="padding:4px 8px;background:var(--blue-bg);color:var(--blue);border:1px solid #90caf9;border-radius:6px;cursor:pointer;font-size:11px;margin-right:4px"><i class="fas fa-edit"></i></button>`}
         ${SERVER.canExpenseDelete
           ? `<button onclick="deleteExpense('${exp.id}')" style="padding:4px 8px;background:var(--red-bg);color:var(--red);border:1px solid #ffcdd2;border-radius:6px;cursor:pointer;font-size:11px"><i class="fas fa-trash"></i></button>`
@@ -34135,7 +34628,7 @@ function openAddExpenseModal() {
   document.getElementById('exp-edit-id').value = '';
   document.getElementById('exp-modal-title').textContent = 'Add Expense';
   document.getElementById('exp-modal-byline').textContent = ''; // no creator yet — this is a new record
-  document.getElementById('exp-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('exp-date').value = cihDefaultDate();
   document.getElementById('exp-amount').value = '';
   document.getElementById('exp-category').value = '';
   document.getElementById('exp-method').value = 'UPI';
@@ -34156,7 +34649,7 @@ function editExpense(id) {
   // not just by disabling the button, since this function could otherwise
   // still be called directly.
   if (exp.method === 'Cash in Hand' || exp.source === 'credit') {
-    toast('⚠️ This expense is linked to ' + (exp.source === 'credit' ? 'a Credit entry' : 'Cash in Hand') + ' — delete and re-add it to change anything, so the linked balance stays correct.', 'warning', 6000);
+    toast('⚠️ This expense is linked to ' + (exp.source === 'credit' ? 'a Credit entry' : 'the Cash Book') + ' — delete and re-add it to change anything, so the linked balance stays correct.', 'warning', 6000);
     return;
   }
   document.getElementById('exp-edit-id').value = id;
@@ -34916,6 +35409,119 @@ async function saveReminderSettings() {
   } catch(e) { toast('❌ '+e.message,'error'); }
 }
 
+// ════════════════════════════════════════════════════════════════
+//  PAUSE REMINDERS — per client or per invoice (optional end date)
+//  Stored by api/reminders.php; the WhatsApp and email crons skip paused
+//  clients/invoices. Manual sends still work, after a confirmation.
+// ════════════════════════════════════════════════════════════════
+function _remToday() {
+  const n = new Date();
+  return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+}
+function _remActivePauses() {
+  const t = _remToday();
+  return (STATE.remPauses || []).filter(p => !p.until_date || String(p.until_date).slice(0, 10) >= t);
+}
+const _remNum = v => parseInt(String(v == null ? '' : v).replace(/\D/g, ''), 10) || 0;   // ids may carry a prefix in the UI
+function remClientPause(clientId)  { return _remActivePauses().find(p => p.scope === 'client'  && _remNum(p.ref_id) === _remNum(clientId)) || null; }
+function remInvoicePause(invId)    { return _remActivePauses().find(p => p.scope === 'invoice' && _remNum(p.ref_id) === _remNum(invId))    || null; }
+function remPausedFor(inv)         { return remInvoicePause(inv.id) || remClientPause(inv.client) || null; }
+
+function _remPauseFillTargets() {
+  const scope = document.getElementById('rem-pause-scope').value;
+  const sel   = document.getElementById('rem-pause-target');
+  const lbl   = document.getElementById('rem-pause-target-label');
+  if (scope === 'client') {
+    lbl.textContent = 'Client';
+    sel.innerHTML = (STATE.clients || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)))
+      .map(c => `<option value="${escHtml(c.id)}">${escHtml(c.name)}</option>`).join('');
+  } else {
+    lbl.textContent = 'Invoice';
+    sel.innerHTML = (STATE.invoices || []).filter(i => !['Paid', 'Cancelled', 'Draft'].includes(i.status))
+      .map(i => `<option value="${escHtml(i.id)}">${escHtml(i.num || i.invoice_number || i.id)} — ${escHtml(i.clientName || i.client_name || '')}</option>`).join('');
+  }
+}
+
+function openRemPauseModal(scope, id) {
+  if (!STATE.canRemPause) { toast('⚠️ Only the owner (or someone given this permission) can pause reminders', 'warning'); return; }
+  document.getElementById('rem-pause-scope').value = scope === 'invoice' ? 'invoice' : 'client';
+  _remPauseFillTargets();
+  if (id) {
+    // When opened from an invoice row, offer the client too: default to that one invoice
+    const t = document.getElementById('rem-pause-target');
+    t.value = String(id);
+  }
+  document.getElementById('rem-pause-until').value = '';
+  document.getElementById('rem-pause-until').min = _remToday();
+  document.getElementById('rem-pause-reason').value = '';
+  const b = document.getElementById('rem-pause-btn');
+  b.disabled = false; b.innerHTML = '<i class="fas fa-pause"></i> Pause Reminders';
+  openModal('modal-rem-pause');
+}
+
+async function confirmRemPause() {
+  const scope  = document.getElementById('rem-pause-scope').value;
+  const refId  = _remNum(document.getElementById('rem-pause-target').value);
+  const until  = document.getElementById('rem-pause-until').value;
+  const reason = document.getElementById('rem-pause-reason').value.trim();
+  if (!refId) { toast('⚠️ Choose a ' + (scope === 'client' ? 'client' : 'invoice'), 'warning'); return; }
+  if (until && until < _remToday()) { toast('⚠️ The end date cannot be in the past', 'warning'); return; }
+  const b = document.getElementById('rem-pause-btn');
+  if (b.disabled) return;
+  b.disabled = true; b.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Pausing…';
+  try {
+    const r = await api('api/reminders.php?action=pause', 'POST', { scope, ref_id: refId, until_date: until || null, reason });
+    STATE.remPauses = r.data || [];
+    closeModal('modal-rem-pause');
+    toast('⏸ Reminders paused' + (until ? ' until ' + until : ' until you resume them'), 'success');
+    _remRefreshPauseViews();
+  } catch (e) {
+    toast('❌ ' + e.message, 'error');
+    b.disabled = false; b.innerHTML = '<i class="fas fa-pause"></i> Pause Reminders';
+  }
+}
+
+async function remResume(scope, refId) {
+  if (!STATE.canRemPause) { toast('⚠️ Only the owner (or someone given this permission) can resume reminders', 'warning'); return; }
+  const cur = scope === 'client' ? remClientPause(refId) : remInvoicePause(refId);
+  if (!confirm('Resume automatic reminders' + (cur && cur.ref_name ? ' for ' + cur.ref_name : '') + '?')) return;
+  try {
+    const r = await api('api/reminders.php?action=resume', 'POST', { scope, ref_id: _remNum(refId) });
+    STATE.remPauses = r.data || [];
+    toast('▶️ Reminders resumed', 'success');
+    _remRefreshPauseViews();
+  } catch (e) { toast('❌ ' + e.message, 'error'); }
+}
+
+function _remRefreshPauseViews() {
+  _renderRemPauses();
+  if (typeof _buildReminderQueue === 'function' && document.getElementById('rem-queue-cards')) _buildReminderQueue();
+  if (typeof renderClients === 'function' && document.getElementById('page-clients')?.classList.contains('active')) renderClients();
+}
+
+function _renderRemPauses() {
+  const el = document.getElementById('rem-pause-list');
+  if (!el) return;
+  const list = _remActivePauses();
+  const cnt = document.getElementById('rem-pause-count');
+  if (cnt) { cnt.textContent = list.length; cnt.style.display = list.length ? 'inline-block' : 'none'; }
+  const add = document.getElementById('rem-pause-add');
+  if (add) add.style.display = STATE.canRemPause ? '' : 'none';
+  if (!list.length) {
+    el.innerHTML = '<div style="text-align:center;padding:18px;color:var(--muted);font-size:13px">No paused reminders — every client with a due or overdue invoice is being reminded.</div>';
+    return;
+  }
+  el.innerHTML = list.map(p => `
+    <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border);flex-wrap:wrap">
+      <i class="fas ${p.scope === 'client' ? 'fa-user' : 'fa-file-invoice'}" style="color:#B45309"></i>
+      <div style="flex:1;min-width:160px">
+        <div style="font-weight:700;font-size:13px">${escHtml(p.ref_name || '')} <span style="font-weight:500;font-size:11px;color:var(--muted)">${p.scope === 'client' ? 'client' : 'invoice'}</span></div>
+        <div style="font-size:11.5px;color:var(--muted)">${p.until_date ? 'Paused until ' + escHtml(String(p.until_date).slice(0, 10)) : 'Paused until you resume'}${p.reason ? ' · ' + escHtml(p.reason) : ''}${p.created_by_name ? ' · by ' + escHtml(p.created_by_name) : ''}</div>
+      </div>
+      ${STATE.canRemPause ? `<button class="btn btn-outline" style="font-size:12px" onclick="remResume('${p.scope}','${p.ref_id}')"><i class="fas fa-play"></i> Resume</button>` : ''}
+    </div>`).join('');
+}
+
 function renderReminders() {
   const cfg   = getReminderSettings();
   if (document.getElementById('rem-before-days'))  document.getElementById('rem-before-days').value  = cfg.beforeDays||3;
@@ -34929,6 +35535,7 @@ function renderReminders() {
   // Keep WA page followup label in sync with Reminder page setting
   const _wfl = document.getElementById('wa-followup-days-label');
   if (_wfl) _wfl.textContent = cfg.overdueFreq || 7;
+  _renderRemPauses();
   _buildReminderQueue();
   _renderPromiseTracker();
   _renderReminderHistory();
@@ -34941,6 +35548,7 @@ function _buildReminderQueue() {
   const cfg   = getReminderSettings();
   const today = new Date(); today.setHours(0,0,0,0);
   const queue = [];
+  let _pausedHidden = 0;   // invoices left out of the queue because reminders are paused
 
   // Build overdue count per invoice to respect maxOverdue limit in queue
   const _queueOverdueCount = {};
@@ -34957,7 +35565,7 @@ function _buildReminderQueue() {
       _queueOverdueCount[entry.invNum] = (_queueOverdueCount[entry.invNum] || 0) + 1;
     }
     // Track skipped-today: suppress from queue for rest of day
-    if (entry.status === 'skipped' && entry.invNum) {
+    if (entry.status === 'skipped' && entry.invNum && entry.type !== 'paused' && entry.type !== 'resumed') {
       const entryDate = (entry.ts || '').slice(0, 10);
       if (entryDate === _todayStr) _skippedTodayNums.add(entry.invNum);
     }
@@ -34974,6 +35582,8 @@ function _buildReminderQueue() {
     const invNum       = inv.num || inv.invoice_number || '';
     // Suppress invoices manually skipped today — reappear tomorrow
     if (_skippedTodayNums.has(invNum)) return;
+    // Reminders paused for this client or invoice — keep it out of the queue (and out of "Send All Now")
+    if (remPausedFor(inv)) { _pausedHidden++; return; }
 
     if (inv.status === 'Overdue' || daysOverdue > 0) {
       // Skip if already hit maxOverdue limit
@@ -35014,6 +35624,12 @@ function _buildReminderQueue() {
   if (waQueuedPill && waQueuedCount) {
     waQueuedCount.textContent = queue.length;
     waQueuedPill.style.display = queue.length ? 'inline-flex' : 'none';
+  }
+
+  const _pn = document.getElementById('rem-queue-paused-note');
+  if (_pn) {
+    _pn.style.display = _pausedHidden ? 'block' : 'none';
+    _pn.innerHTML = `<i class="fas fa-pause-circle"></i> ${_pausedHidden} invoice(s) not shown — reminders are paused for them (see Paused Reminders below).`;
   }
 
   // ── Stats bar ────────────────────────────────────────────────
@@ -35120,6 +35736,7 @@ function _buildReminderQueue() {
         <div style="display:flex;gap:4px;align-items:center">
           ${hasContact ? `<button onclick="sendReminderNow('${q.inv.id}','${ch}','${q.type}')" style="display:inline-flex;align-items:center;gap:3px;padding:3px 9px;background:#25D36615;color:#1a7a3c;border:1px solid #25D36635;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;white-space:nowrap"><i class="${chIcon}" style="font-size:10px"></i> Send</button>` : `<span style="font-size:10px;color:var(--muted);padding:3px 6px">No contact</span>`}
           <button onclick="openPromiseModal('${q.inv.id}')" style="padding:3px 8px;background:#EDE9FE;color:#6D28D9;border:1px solid #C4B5FD;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600" title="Record promise to pay">🤝</button>
+          ${STATE.canRemPause ? `<button onclick="openRemPauseModal('invoice','${q.inv.id}')" style="padding:3px 8px;background:#FEF3C7;color:#B45309;border:1px solid #FCD34D;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600" title="Pause reminders for this invoice or client">⏸</button>` : ''}
           <button onclick="sendReminderNow('${q.inv.id}','skip')" style="padding:3px 8px;background:var(--bg);color:var(--muted);border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:11px" title="Skip this reminder">Skip</button>
         </div>
       </td>
@@ -35171,6 +35788,11 @@ function _buildReminderQueue() {
 function sendReminderNow(invId, channel, qtype) {
   const inv = STATE.invoices.find(i => String(i.id) === String(invId));
   if (!inv) return;
+  // A paused client/invoice can still be reminded by hand — but only after an explicit OK
+  if (channel !== 'skip') {
+    const _rp = remPausedFor(inv);
+    if (_rp && !confirm(`Reminders are paused for ${_rp.scope === 'client' ? 'this client' : 'this invoice'}${_rp.reason ? ' (' + _rp.reason + ')' : ''}.\n\nSend this reminder anyway?`)) return;
+  }
   const c = STATE.clients.find(x => String(x.id) === String(inv.client)) || {};
 
   // Determine message type: overdue if status is Overdue OR due date already passed
@@ -35334,6 +35956,8 @@ function _renderReminderHistory() {
     balance_reminder:{bg:'#FFF4E5',color:'#92400E',bdr:'#FCD34D',icon:'fa-wallet',              label:'Bal. Reminder',alert:false},
     promise_reminder:{bg:'#EDE9FE',color:'#6D28D9',bdr:'#C4B5FD',icon:'fa-handshake',           label:'Promise',      alert:false},
     paid:            {bg:'#EDFAF0',color:'#1E7E34',bdr:'#C0DD97',icon:'fa-check-circle',        label:'Paid',         alert:false},
+    paused:          {bg:'#FEF3C7',color:'#B45309',bdr:'#FCD34D',icon:'fa-pause-circle',        label:'Paused',       alert:false},
+    resumed:         {bg:'#EDFAF0',color:'#1E7E34',bdr:'#C0DD97',icon:'fa-play-circle',         label:'Resumed',      alert:false},
   };
 
   const chanBadge = ch => {
@@ -39008,7 +39632,7 @@ const NAV = [
   { page: 'stock-history',  re: /\bstock history\b/, label: 'Stock History' },
   { page: 'finance-report', re: /\b(finance|financial)( report)?\b|\bfinance\b/, label: 'Finance Report' },
   { page: 'credit-notes',   re: /\bcredit notes?\b/, label: 'Credit Notes' },
-  { page: 'cash-in-hand',   re: /\bcash in hand\b|\bcash book\b/, label: 'Cash in Hand' },
+  { page: 'cash-in-hand',   re: /\bcash in hand\b|\bcash book\b/, label: 'Cash Book' },
   { page: 'aging',          re: /\baging\b/, label: 'Aging Report' },
   { page: 'dashboard',      re: /\b(dashboard|home)\b/, label: 'Dashboard' },
   { page: 'create',         re: /\b(new|create|add) (an )?invoice\b/, label: 'New Invoice' },
@@ -39768,6 +40392,41 @@ function init() {
     `</section>`;
   document.body.appendChild($root);
   $panel = $root.querySelector('#ob-panel'); $fab = $root.querySelector('#ob-fab'); $msgs = $root.querySelector('#ob-msgs'); $in = $root.querySelector('#ob-in');
+  // Drag the button anywhere (position is remembered); double-click it to send it back home.
+  (function () {
+    const KEY = 'optBotPos'; let sx, sy, ox, oy, moved = false, down = false, blockClick = false;
+    const narrow = () => window.innerWidth <= 900;
+    function place(x, y) {
+      const w = $root.offsetWidth || 44, h = $root.offsetHeight || 44;
+      x = Math.max(8, Math.min(window.innerWidth - w - 8, x)); y = Math.max(8, Math.min(window.innerHeight - h - 8, y));
+      $root.style.left = x + 'px'; $root.style.top = y + 'px'; $root.style.right = 'auto'; $root.style.bottom = 'auto';
+      $root.classList.add('moved');
+      $root.classList.toggle('pos-left', x < 400);
+      $root.classList.toggle('pos-top', y < 640);
+      return { x, y };
+    }
+    function home() { ['left', 'top', 'right', 'bottom'].forEach(k => $root.style[k] = ''); $root.classList.remove('moved', 'pos-left', 'pos-top'); }
+    try { const p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p && !narrow()) place(p.x, p.y); } catch (e) {}
+    window.addEventListener('resize', () => { if ($root.classList.contains('moved') && !narrow()) { const r = $root.getBoundingClientRect(); place(r.left, r.top); } });
+    $fab.addEventListener('pointerdown', e => {
+      if (narrow() || e.button > 0) return;
+      const r = $root.getBoundingClientRect(); down = true; moved = false; sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+      try { $fab.setPointerCapture(e.pointerId); } catch (er) {}
+    });
+    $fab.addEventListener('pointermove', e => {
+      if (!down) return;
+      if (!moved && Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) < 6) return;
+      moved = true; $root.classList.add('dragging'); place(ox + e.clientX - sx, oy + e.clientY - sy);
+    });
+    const end = () => {
+      if (!down) return; down = false; $root.classList.remove('dragging');
+      if (moved) { blockClick = true; setTimeout(() => blockClick = false, 0); const r = $root.getBoundingClientRect(); try { localStorage.setItem(KEY, JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) })); } catch (e) {} }
+    };
+    $fab.addEventListener('pointerup', end); $fab.addEventListener('pointercancel', end);
+    $fab.addEventListener('click', e => { if (blockClick) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+    $fab.addEventListener('dblclick', e => { e.preventDefault(); home(); try { localStorage.removeItem(KEY); } catch (er) {} if (BOT.open) closePanel(); });
+    $fab.title = 'OPTMS ai — ask about your business (drag to move, double-click to reset)';
+  })();
   $fab.addEventListener('click', () => BOT.open ? closePanel() : openPanel());
   $root.querySelector('#ob-close').addEventListener('click', closePanel);
   $root.querySelector('#ob-clear').addEventListener('click', reset);
@@ -39862,6 +40521,32 @@ input[type=checkbox], input[type=radio] { accent-color: var(--teal); }
 
 /* the OPTMS ai chat button sits above the page but BELOW pop-ups (they are layer 300), so it never covers a form's buttons */
 #opt-bot { z-index: 250; }
+
+/* ── OPTMS ai button: compact round icon (label shows on hover), draggable, never parks over form buttons ── */
+#ob-fab { width: 44px; height: 44px; padding: 0; gap: 0; border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none; }
+#ob-fab span { max-width: 0; overflow: hidden; opacity: 0; margin: 0; transition: max-width .18s, opacity .18s, margin .18s; }
+#ob-fab:hover, #ob-fab:focus-visible { width: auto; padding: 0 16px 0 14px; border-radius: 999px; }
+#ob-fab:hover span, #ob-fab:focus-visible span { max-width: 90px; opacity: 1; margin-left: 8px; }
+#opt-bot.dragging #ob-fab { transition: none; cursor: grabbing; transform: scale(1.06); }
+#opt-bot.dragging #ob-fab span { max-width: 0; opacity: 0; margin: 0; }
+/* panel opens toward the free side of the screen when the button has been moved */
+#opt-bot.pos-left  #ob-panel { right: auto; left: 0; }
+#opt-bot.pos-top   #ob-panel { bottom: auto; top: 56px; }
+/* on the create-invoice page (form + preview columns) tuck the button at the form/preview seam, clear of the Save / Print / WhatsApp / Email buttons */
+@media (min-width: 1101px) { body:has(#page-create.active) #opt-bot:not(.moved) { right: 424px; bottom: 16px; } }
+body:has(#page-create.active) .create-form { padding-bottom: 76px; }
+
+/* ── Invoice Details card: 12-column grid so every row lines up ── */
+.invd-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px 16px; align-items: start; }
+.invd-grid > .field { min-width: 0; margin: 0; }
+.invd-grid .c4 { grid-column: span 4; }
+.invd-grid .c8 { grid-column: span 8; }
+.invd-grid .svc-pair { display: flex; gap: 8px; }
+.invd-grid .svc-pair > select { flex: 1 1 46%; min-width: 0; margin: 0; }
+.invd-grid .svc-pair > input  { flex: 1 1 54%; min-width: 0; margin: 0; }
+.invd-grid .status-toggle-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 40px; }
+@media (max-width: 1100px) { .invd-grid .c4 { grid-column: span 6; } .invd-grid .c8 { grid-column: span 12; } }
+@media (max-width: 600px)  { .invd-grid .c4 { grid-column: span 12; } .invd-grid .svc-pair { flex-direction: column; } }
 
 /* new controls are hidden unless a media query turns them on */
 .filters-toggle,
