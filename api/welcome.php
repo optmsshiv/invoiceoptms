@@ -170,12 +170,7 @@ function welSendEmail(array $smtp, string $to, string $toName, string $subject, 
     return [$ok, $ok ? '' : 'mail() failed'];
 }
 
-function welSendWA(string $token, string $pid, string $toPhone, string $tpl, string $lang, array $params, string $headerImage = ''): array {
-    $phone = preg_replace('/\D/', '', $toPhone);
-    if (strlen($phone) === 10) $phone = '91' . $phone;
-    if (strlen($phone) < 10) return [false, 'Invalid phone number'];
-    $langMap = ['en' => 'en_US', 'en_us' => 'en_US', 'en_gb' => 'en_GB'];
-    $lang = $langMap[strtolower($lang)] ?? $lang;
+function welSendWAOnce(string $token, string $pid, string $phone, string $tpl, string $lang, array $params, string $headerImage): array {
     $components = [];
     if ($headerImage !== '') $components[] = ['type' => 'header', 'parameters' => [['type' => 'image', 'image' => ['link' => $headerImage]]]];
     $components[] = ['type' => 'body', 'parameters' => array_map(fn($p) => ['type' => 'text', 'text' => (string)$p], $params)];
@@ -189,9 +184,36 @@ function welSendWA(string $token, string $pid, string $toPhone, string $tpl, str
     $resp = curl_exec($ch); $status = curl_getinfo($ch, CURLINFO_HTTP_CODE); $err = curl_error($ch); curl_close($ch);
     if ($err || $status >= 400) {
         $j = json_decode((string)$resp, true);
-        return [false, $err ?: ($j['error']['message'] ?? ('HTTP ' . $status))];
+        $e = $j['error'] ?? [];
+        $msg = $err ?: (($e['message'] ?? ('HTTP ' . $status)));
+        if (!empty($e['error_data']['details'])) $msg .= ' — ' . $e['error_data']['details'];
+        return [false, $msg, (int)($e['code'] ?? 0)];
     }
-    return [true, ''];
+    return [true, '', 0];
+}
+
+function welSendWA(string $token, string $pid, string $toPhone, string $tpl, string $lang, array $params, string $headerImage = ''): array {
+    $phone = preg_replace('/\D/', '', $toPhone);
+    if (strlen($phone) === 10) $phone = '91' . $phone;
+    if (strlen($phone) < 10) return [false, 'Invalid phone number'];
+    $langMap = ['en' => 'en_US', 'en_us' => 'en_US', 'en_gb' => 'en_GB'];
+    $lang = $langMap[strtolower($lang)] ?? $lang;
+    // The approved template may or may not have a picture header, and may have
+    // a different number of variables. Meta answers 132000 / 132012 (parameter
+    // count / format mismatch) in that case, so try the other layouts once.
+    $mismatch = [132000, 132012, 132001, 132005, 132007, 132015, 132016];
+    $tries = [[$params, $headerImage]];
+    if ($headerImage !== '') $tries[] = [$params, ''];
+    else $tries[] = [$params, 'try-image'];
+    $last = [false, 'Send failed'];
+    foreach ($tries as $i => [$pp, $img]) {
+        if ($img === 'try-image') { $img = welImageUrl([]); if ($img === '') continue; }
+        $r = welSendWAOnce($token, $pid, $phone, $tpl, $lang, $pp, $img);
+        if ($r[0]) return [true, ''];
+        $last = [false, $r[1] . ($i > 0 ? ' (also tried the other header layout)' : '')];
+        if (!in_array($r[2], $mismatch, true) && stripos($r[1], 'param') === false) break;
+    }
+    return $last;
 }
 
 try {
@@ -300,11 +322,10 @@ try {
             } elseif ($phone === '')                { $result['whatsapp']['reason'] = 'No WhatsApp / phone number on file'; }
             elseif (!$token || !$pid)               { $result['whatsapp']['reason'] = 'WhatsApp Business API is not set up'; }
             elseif ($tplName === '')                { $result['whatsapp']['reason'] = 'No "Client Welcome" WhatsApp template name saved yet'; }
-            elseif (!preg_match('#^https://#i', $imageUrl)) { $result['whatsapp']['reason'] = 'The welcome picture needs an https link (set it in Client Welcome Message settings)'; }
             else {
                 // Template has an IMAGE header. Body: {{1}} client name  {{2}} firm  {{3}} mobile  {{4}} email
                 $params = [$c['name'], $company ?: 'us', ($cfg['company_phone'] ?? '') ?: '-', ($cfg['company_email'] ?? '') ?: '-'];
-                [$ok, $err] = welSendWA($token, $pid, $phone, $tplName, $cfg['wa_tpl_lang_welcome'] ?? 'en_US', $params, $imageUrl);
+                [$ok, $err] = welSendWA($token, $pid, $phone, $tplName, $cfg['wa_tpl_lang_welcome'] ?? 'en_US', $params, preg_match('#^https://#i', $imageUrl) ? $imageUrl : '');
                 $result['whatsapp'] = $ok ? ['status' => 'sent', 'reason' => ''] : ['status' => 'failed', 'reason' => $err];
                 welLog($db, $cid, 'whatsapp', $ok ? 'sent' : 'failed', $ok ? $tplName : $err, $by);
                 try {   // also visible in the WhatsApp message log
