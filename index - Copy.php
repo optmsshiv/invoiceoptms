@@ -6447,6 +6447,13 @@ const SERVER = {
       .wa-page { display:flex; flex-direction:column; gap:16px; }
       .wa-row   { display:grid; gap:16px; }
       .wa-row-2 { grid-template-columns:1fr 1fr; }
+      .wa-row-tpl { grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); align-items:start; }
+      .wa-row-tpl .wa-sticky { position:sticky; top:12px; }
+      .tpl-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:12px 14px; }
+      .tpl-cell { background:var(--bg,#fafafa); border:1px solid var(--border); border-radius:10px; padding:10px 12px; min-width:0; }
+      .tpl-cell .field { margin:0; }
+      .tpl-cell .field + div { margin-top:4px; }
+      @media (max-width:900px){ .wa-row-tpl .wa-sticky { position:static; } }
       .wa-row-3 { grid-template-columns:1fr 1fr 1fr; }
 
       /* ── Template Tabs ── */
@@ -6839,7 +6846,7 @@ Thank you for choosing {company_name}!
         </div>
 
         <!-- ── ROW 3: Approved Templates + Manual Send ── -->
-        <div class="wa-row wa-row-2">
+        <div class="wa-row wa-row-tpl">
 
           <!-- Approved Templates -->
           <div class="settings-block" style="margin:0">
@@ -6866,28 +6873,18 @@ Thank you for choosing {company_name}!
               <div style="font-size:11px;color:var(--muted);margin-bottom:10px">
                 Enter template names exactly as approved in <a href="https://business.facebook.com/wa/manage/message-templates/" target="_blank" style="color:var(--teal)">Meta Business Manager</a>. Language: <code>en_US</code>
               </div>
-              <div class="form-grid g1" style="gap:10px">
-                <div class="field"><label>📄 Invoice Created</label><div style="display:flex;gap:6px"><input id="tpl-name-invoice" placeholder="invoice_created" style="flex:1"><input id="tpl-lang-invoice" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}due {{5}}upi {{6}}company {{7}}link</div></div>
-                <div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}due {{5}}upi {{6}}company {{7}}link</div>
-                <div class="field"><label>📋 Estimate / Quote</label><div style="display:flex;gap:6px"><input id="tpl-name-estimate" placeholder="estimate_created" style="flex:1"><input id="tpl-lang-estimate" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}quote# {{3}}amount {{4}}valid_until {{5}}service {{6}}company {{7}}link</div></div>
-                <div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}due {{5}}service {{6}}company {{7}}link</div>
-                <div class="field"><label>🔔 Payment Reminder</label><div style="display:flex;gap:6px"><input id="tpl-name-reminder" placeholder="payment_reminder" style="flex:1"><input id="tpl-lang-reminder" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}due {{5}}upi {{6}}company {{7}}link</div></div>
-                <div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}due {{5}}upi {{6}}company {{7}}link</div>
-                <div class="field"><label>⚠️ Payment Overdue</label><div style="display:flex;gap:6px"><input id="tpl-name-overdue" placeholder="payment_overdue" style="flex:1"><input id="tpl-lang-overdue" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}days {{5}}upi {{6}}company {{7}}link</div></div>
-                <div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}days {{5}}upi {{6}}link {{7}}phone {{8}}company</div>
-                <div class="field"><label>✅ Payment Received</label><div style="display:flex;gap:6px"><input id="tpl-name-paid" placeholder="payment_received" style="flex:1"><input id="tpl-lang-paid" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}disc {{5}}date {{6}}company {{7}}link</div></div>
-                <div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}discount {{5}}date {{6}}company {{7}}link</div>
-                <div class="field"><label>🧾 Receipt Image <span style="font-size:10px;font-weight:600;color:#1B9A4B">— sent with the payment receipt picture</span></label><div style="display:flex;gap:6px"><input id="tpl-name-receipt" placeholder="payment_receipt_image" style="flex:1"><input id="tpl-lang-receipt" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">Template needs an <b>Image header</b>. {{1}}name {{2}}amount {{3}}inv# {{4}}status {{5}}link. Leave empty to keep sending the text receipt.</div></div>
-                <div class="field"><label>📋 Invoice Follow-up</label><div style="display:flex;gap:6px"><input id="tpl-name-followup" placeholder="invoice_followup" style="flex:1"><input id="tpl-lang-followup" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}days {{5}}upi {{6}}phone {{7}}link</div></div>
-                <div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}days {{5}}upi {{6}}phone {{7}}link</div>
-                <div class="field"><label>🔁 Recurring Invoice</label><div style="display:flex;gap:6px"><input id="tpl-name-recurring" placeholder="recurring_invoice" style="flex:1"><input id="tpl-lang-recurring" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}due {{5}}upi {{6}}link {{7}}outstanding</div></div>
-                <div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}due {{5}}upi {{6}}company {{7}}link</div>
-                <div class="field"><label>💚 Partial Payment</label><div style="display:flex;gap:6px"><input id="tpl-name-partial" placeholder="partial_payment" style="flex:1"><input id="tpl-lang-partial" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}paid {{4}}remaining {{5}}due {{6}}link</div></div>
-                <div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}paid {{4}}remaining {{5}}due {{6}}link</div>
-                <div class="field"><label>💰 Balance Reminder</label><div style="display:flex;gap:6px"><input id="tpl-name-balance-reminder" placeholder="balance_reminder" style="flex:1"><input id="tpl-lang-balance-reminder" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}paid {{4}}remaining {{5}}due {{6}}link</div></div>
-                <div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}paid {{4}}remaining {{5}}due {{6}}link</div>
-                <div class="field"><label>🎉 Festival Greeting</label><div style="display:flex;gap:6px"><input id="tpl-name-festival" placeholder="festival_greeting" style="flex:1"><input id="tpl-lang-festival" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}company {{3}}phone</div></div>
-                <div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}company {{3}}phone</div>
+              <div class="tpl-grid">
+                <div class="tpl-cell"><div class="field"><label>📄 Invoice Created</label><div style="display:flex;gap:6px"><input id="tpl-name-invoice" placeholder="invoice_created" style="flex:1"><input id="tpl-lang-invoice" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}due {{5}}upi {{6}}company {{7}}link</div></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}due {{5}}upi {{6}}company {{7}}link</div></div>
+                <div class="tpl-cell"><div class="field"><label>📋 Estimate / Quote</label><div style="display:flex;gap:6px"><input id="tpl-name-estimate" placeholder="estimate_created" style="flex:1"><input id="tpl-lang-estimate" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}quote# {{3}}amount {{4}}valid_until {{5}}service {{6}}company {{7}}link</div></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}due {{5}}service {{6}}company {{7}}link</div></div>
+                <div class="tpl-cell"><div class="field"><label>🔔 Payment Reminder</label><div style="display:flex;gap:6px"><input id="tpl-name-reminder" placeholder="payment_reminder" style="flex:1"><input id="tpl-lang-reminder" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}due {{5}}upi {{6}}company {{7}}link</div></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}due {{5}}upi {{6}}company {{7}}link</div></div>
+                <div class="tpl-cell"><div class="field"><label>⚠️ Payment Overdue</label><div style="display:flex;gap:6px"><input id="tpl-name-overdue" placeholder="payment_overdue" style="flex:1"><input id="tpl-lang-overdue" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}days {{5}}upi {{6}}company {{7}}link</div></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}days {{5}}upi {{6}}link {{7}}phone {{8}}company</div></div>
+                <div class="tpl-cell"><div class="field"><label>✅ Payment Received</label><div style="display:flex;gap:6px"><input id="tpl-name-paid" placeholder="payment_received" style="flex:1"><input id="tpl-lang-paid" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}disc {{5}}date {{6}}company {{7}}link</div></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}discount {{5}}date {{6}}company {{7}}link</div></div>
+                <div class="tpl-cell"><div class="field"><label>🧾 Receipt Image <span style="font-size:10px;font-weight:600;color:#1B9A4B">— sent with the payment receipt picture</span></label><div style="display:flex;gap:6px"><input id="tpl-name-receipt" placeholder="payment_receipt_image" style="flex:1"><input id="tpl-lang-receipt" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">Template needs an <b>Image header</b>. {{1}}name {{2}}amount {{3}}inv# {{4}}status {{5}}link. Leave empty to keep sending the text receipt.</div></div></div>
+                <div class="tpl-cell"><div class="field"><label>📋 Invoice Follow-up</label><div style="display:flex;gap:6px"><input id="tpl-name-followup" placeholder="invoice_followup" style="flex:1"><input id="tpl-lang-followup" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}days {{5}}upi {{6}}phone {{7}}link</div></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}days {{5}}upi {{6}}phone {{7}}link</div></div>
+                <div class="tpl-cell"><div class="field"><label>🔁 Recurring Invoice</label><div style="display:flex;gap:6px"><input id="tpl-name-recurring" placeholder="recurring_invoice" style="flex:1"><input id="tpl-lang-recurring" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}due {{5}}upi {{6}}link {{7}}outstanding</div></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}amount {{4}}due {{5}}upi {{6}}company {{7}}link</div></div>
+                <div class="tpl-cell"><div class="field"><label>💚 Partial Payment</label><div style="display:flex;gap:6px"><input id="tpl-name-partial" placeholder="partial_payment" style="flex:1"><input id="tpl-lang-partial" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}paid {{4}}remaining {{5}}due {{6}}link</div></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}paid {{4}}remaining {{5}}due {{6}}link</div></div>
+                <div class="tpl-cell"><div class="field"><label>💰 Balance Reminder</label><div style="display:flex;gap:6px"><input id="tpl-name-balance-reminder" placeholder="balance_reminder" style="flex:1"><input id="tpl-lang-balance-reminder" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}paid {{4}}remaining {{5}}due {{6}}link</div></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}paid {{4}}remaining {{5}}due {{6}}link</div></div>
+                <div class="tpl-cell"><div class="field"><label>🎉 Festival Greeting</label><div style="display:flex;gap:6px"><input id="tpl-name-festival" placeholder="festival_greeting" style="flex:1"><input id="tpl-lang-festival" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}company {{3}}phone</div></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}company {{3}}phone</div></div>
               </div>
 
               <!-- Client welcome message (own Save button — stored by api/welcome.php) -->
@@ -7019,7 +7016,7 @@ View Invoice: {{6}}</pre></details>
           </div>
 
           <!-- Manual Send + Quick Replies -->
-          <div class="settings-block" style="margin:0">
+          <div class="settings-block wa-sticky" style="margin:0">
             <div class="sb-title"><i class="fas fa-paper-plane"></i> Send Manual Message</div>
             <div class="form-grid g2">
               <div class="field"><label>Client</label>
@@ -7043,7 +7040,7 @@ View Invoice: {{6}}</pre></details>
 
             <div class="field">
               <label>Message <span id="wa-manual-counter" style="float:right;font-size:10px;color:var(--muted)"></span></label>
-              <textarea id="wa-manual-msg" style="min-height:100px;font-family:var(--mono);font-size:12.5px" placeholder="Type your message here..." oninput="waUpdateCounter('wa-manual-msg','wa-manual-counter')"></textarea>
+              <textarea id="wa-manual-msg" style="min-height:160px;font-family:var(--mono);font-size:12.5px" placeholder="Type your message here..." oninput="waUpdateCounter('wa-manual-msg','wa-manual-counter')"></textarea>
             </div>
             <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
               <button class="btn btn-whatsapp" style="flex:1" onclick="sendManualWA()"><i class="fab fa-whatsapp"></i> Send</button>
@@ -40714,7 +40711,7 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
 }
 @media (max-width: 1099.98px) {
   .kanta-grid, .backup-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .g3, .wa-row-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g3, .wa-row-3, .wa-row-tpl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* inline 3+ column grids → 2 columns, side-by-side layouts → 1 */
   [style*="grid-template-columns:repeat(3"], [style*="grid-template-columns: repeat(3"],
   [style*="grid-template-columns:repeat(4"], [style*="grid-template-columns: repeat(4"],
@@ -40739,7 +40736,7 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
   .dash-stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dash-stats-row > *, .dash-stats-row > :last-child:nth-child(3n+1), .dash-stats-row > :nth-last-child(2):nth-child(3n+1), .dash-stats-row > :last-child:nth-child(3n+2) { grid-column: auto; }
   #page-dashboard div[style*="display:flex"] > .dash-card { flex: 1 1 100% !important; }
-  .g3, .wa-row-2, .wa-row-3, .pne-grid2, .pne-grid3, .pne-grid4, .pne-grid5, .pne-grid-auto, .pne-signature-row { grid-template-columns: minmax(0, 1fr); }
+  .g3, .wa-row-2, .wa-row-tpl, .wa-row-3, .pne-grid2, .pne-grid3, .pne-grid4, .pne-grid5, .pne-grid-auto, .pne-signature-row { grid-template-columns: minmax(0, 1fr); }
   /* inline grids: stat-style cards stay 2-up, everything else stacks */
   [style*="grid-template-columns:repeat"], [style*="grid-template-columns: repeat"],
   [style*="grid-template-columns:1fr 1fr"], [style*="grid-template-columns: 1fr 1fr"],
