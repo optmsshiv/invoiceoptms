@@ -6916,7 +6916,7 @@ Payments: {{4}}
 Questions? Call us on {{3}}.
 
 — {{2}}</pre>
-                  <div style="font-size:10.5px;color:var(--muted);margin-top:4px">Sample values for Meta: {{1}} Ravi Kumar · {{2}} Greenfield Traders · {{3}} 9876500000 · {{4}} UPI green@upi</div>
+                  <div style="font-size:10.5px;color:var(--muted);margin-top:4px">Sample values for Meta: {{1}} Ravi Kumar · {{2}} Greenfield Traders · {{3}} 9876500000 · {{4}} info@optms.co.in</div>
                 </details>
               </div>
 
