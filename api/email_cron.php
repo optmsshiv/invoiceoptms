@@ -35,6 +35,7 @@ ini_set('log_errors', 1);
 date_default_timezone_set('Asia/Kolkata');
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/reminder_pause.php';
 
 // Load PHPMailer if available. Wrapped in try/catch: on a broken/incomplete
 // vendor/ folder (e.g. autoload_real.php internally references a dev-only
@@ -290,8 +291,9 @@ function cronLogEmail($db, int $invId, string $type, string $to, string $subject
 
 // ── Check if this email type was already sent today for this invoice ──
 function alreadySentToday($db, int $invId, string $type): bool {
-    // FIX: Use IST date — MySQL CURDATE() is UTC, but cron runs at IST time
-    $stmt = $db->prepare("SELECT id FROM email_logs WHERE invoice_id=? AND type=? AND DATE(CONVERT_TZ(created_at,'UTC','Asia/Kolkata'))=CURDATE() LIMIT 1");
+    // created_at (NOW()) and CURDATE() share the DB session time zone, so no CONVERT_TZ is needed
+    // (it returns NULL where MySQL time-zone tables aren't loaded, which disabled this duplicate guard).
+    $stmt = $db->prepare("SELECT id FROM email_logs WHERE invoice_id=? AND type=? AND DATE(created_at)=CURDATE() LIMIT 1");
     $stmt->execute([$invId, $type]);
     return (bool)$stmt->fetch();
 }
@@ -299,7 +301,7 @@ function alreadySentToday($db, int $invId, string $type): bool {
 // ── Check if this email type was already sent today to this client email ──
 // Prevents duplicate consolidated emails when cron runs multiple times/sections
 function alreadySentTodayToClient($db, string $clientEmail, string $type): bool {
-    $stmt = $db->prepare("SELECT id FROM email_logs WHERE to_email=? AND type=? AND DATE(CONVERT_TZ(created_at,'UTC','Asia/Kolkata'))=CURDATE() LIMIT 1");
+    $stmt = $db->prepare("SELECT id FROM email_logs WHERE to_email=? AND type=? AND DATE(created_at)=CURDATE() LIMIT 1");
     $stmt->execute([$clientEmail, $type]);
     return (bool)$stmt->fetch();
 }
@@ -530,6 +532,18 @@ foreach ($tenants as $tenant) {
         $followupDays = max(1, (int)($remSettings['overdue_freq'] ?? $cfg['overdue_freq']  ?? $cfg['email_followup_days'] ?? 7));
         $maxFollowup  = max(1, (int)($remSettings['max_overdue']  ?? $cfg['max_overdue']   ?? $cfg['email_max_followup']  ?? 3));
 
+        // Email reminders only run when the reminder channel is 'email' or 'both'
+        // (the WhatsApp cron already honours the channel; this cron did not).
+        $remChannel = $remSettings['channel'] ?? 'whatsapp';
+        if (!in_array($remChannel, ['email', 'both'], true)) {
+            echo "[" . date('Y-m-d H:i:s') . "] Reminder channel is '{$remChannel}' (not email). Email cron skipping.\n";
+            continue;
+        }
+
+        // Paused clients / invoices are left out of every automatic reminder
+        rpEnsureSchema($db);
+        $rpSkip = rpSkipSql('i');
+
 
         // ── Send-time guard ───────────────────────────────────────────────
         // Only applies if send_hour column exists in reminder_settings.
@@ -628,6 +642,7 @@ foreach ($tenants as $tenant) {
                 WHERE i.due_date = ?
                   AND i.status IN ('Pending', 'Partial', 'Overdue')
                   AND (c.email IS NOT NULL AND c.email != '' OR i.client_email IS NOT NULL AND i.client_email != '')
+                {$rpSkip}
                 ORDER BY i.due_date ASC
             ");
             $stmt->execute([$reminderDate]);
@@ -689,6 +704,7 @@ foreach ($tenants as $tenant) {
                 WHERE i.due_date = CURDATE()
                   AND i.status IN ('Pending', 'Partial', 'Overdue')
                   AND (c.email IS NOT NULL AND c.email != '' OR i.client_email IS NOT NULL AND i.client_email != '')
+                {$rpSkip}
                 ORDER BY i.due_date ASC
             ");
             $stmt->execute();
@@ -749,6 +765,7 @@ foreach ($tenants as $tenant) {
                 WHERE i.due_date < CURDATE()
                   AND i.status IN ('Pending', 'Partial', 'Overdue')
                   AND (c.email IS NOT NULL AND c.email != '' OR i.client_email IS NOT NULL AND i.client_email != '')
+                {$rpSkip}
                 ORDER BY i.due_date ASC
             ");
             $stmt->execute();
@@ -759,7 +776,11 @@ foreach ($tenants as $tenant) {
             foreach ($groups as $group) {
                 // Skip entire client if consolidated overdue already sent today
                 if (alreadySentTodayToClient($db, $group['email'], 'overdue')) continue;
+                // Overdue alert is sent ONCE per invoice; follow-ups carry on from there.
                 $eligible = array_filter($group['invs'], function($inv) use ($db) {
+                    $c = $db->prepare("SELECT COUNT(*) FROM email_logs WHERE invoice_id=? AND type='overdue' AND status='sent'");
+                    $c->execute([(int)$inv['id']]);
+                    if ((int)$c->fetchColumn() > 0) return false;
                     if (emailHasActivePromise($db, (int)$inv['id'])) return false;
                     return true;
                 });
@@ -815,6 +836,7 @@ foreach ($tenants as $tenant) {
                 WHERE i.due_date < CURDATE()
                   AND i.status IN ('Pending', 'Partial', 'Overdue')
                   AND (c.email IS NOT NULL AND c.email != '' OR i.client_email IS NOT NULL AND i.client_email != '')
+                {$rpSkip}
                 ORDER BY i.due_date ASC
             ");
             $stmt->execute();
@@ -827,6 +849,9 @@ foreach ($tenants as $tenant) {
                 if (alreadySentTodayToClient($db, $group['email'], 'followup')) continue;
                 $eligible = array_filter($group['invs'], function($inv) use ($db, $maxFollowup, $followupDays) {
                     $invId = (int)$inv['id'];
+                    $ovStmt = $db->prepare("SELECT COUNT(*) FROM email_logs WHERE invoice_id=? AND type='overdue' AND status='sent'");
+                    $ovStmt->execute([$invId]);
+                    if ((int)$ovStmt->fetchColumn() === 0) return false; // first overdue alert not sent yet
                     $cntStmt = $db->prepare("SELECT COUNT(*) FROM email_logs WHERE invoice_id=? AND type='followup'");
                     $cntStmt->execute([$invId]);
                     if ((int)$cntStmt->fetchColumn() >= $maxFollowup) return false;

@@ -39,6 +39,7 @@ ini_set('log_errors', 1);
 date_default_timezone_set('Asia/Kolkata');
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/reminder_pause.php';
 
 $today = date('Y-m-d');
 $grandLog        = [];   // messages across ALL tenants, for the final summary
@@ -250,11 +251,13 @@ function waCronLog($db, int $invId, string $type, array $inv, string $tplName, b
 // ── Already sent this type today for this invoice? ───────────────
 function waAlreadySentToday($db, int $invId, string $type): bool {
     try {
-        // Use IST date explicitly — MySQL CURDATE() is UTC which can be yesterday at 9 AM IST
+        // ts is written with NOW() and compared with CURDATE(): both use the same DB session time zone,
+        // so this works whether the server runs UTC or IST. (CONVERT_TZ needs MySQL time-zone tables, which
+        // many cPanel servers don't load — it returned NULL there and the duplicate guard never fired.)
         $stmt = $db->prepare(
             "SELECT id FROM wa_message_log
              WHERE inv_id=? AND type=?
-               AND DATE(CONVERT_TZ(ts,'UTC','Asia/Kolkata')) = CURDATE()
+               AND DATE(ts) = CURDATE()
              AND status IN ('sent_api','sent_web') LIMIT 1"
         );
         $stmt->execute([(string)$invId, $type]);
@@ -561,6 +564,10 @@ foreach ($tenants as $tenant) {
             continue;
         }
 
+        // ── Paused clients / invoices are left out of every automatic reminder ──
+        rpEnsureSchema($db);
+        $rpSkip = rpSkipSql('i');
+
         // ── Timing rules from reminder_settings (single source of truth) ─
         $remSettings = [];
         try {
@@ -573,9 +580,10 @@ foreach ($tenants as $tenant) {
         $maxFollowup  = max(1, (int)($remSettings['max_overdue']  ?? $cfg['max_overdue']   ?? 3));
         $onDue        = ($remSettings['on_due'] ?? $cfg['on_due'] ?? '1') == '1'; // == not === (DB returns int)
         $remChannel   = $remSettings['channel'] ?? 'whatsapp'; // 'whatsapp','email','both'
-        // If reminder_settings.channel is 'email', WA cron should do nothing
-        if ($remChannel === 'email') {
-            echo "[" . date('Y-m-d H:i:s') . "] Reminder channel set to email-only. WA cron skipping.\n";
+        // WhatsApp reminders only run when the channel is 'whatsapp' or 'both'.
+        // ('email' and 'sms' must not send WhatsApp.)
+        if (!in_array($remChannel, ['whatsapp', 'both'], true)) {
+            echo "[" . date('Y-m-d H:i:s') . "] Reminder channel is '{$remChannel}' (not WhatsApp). WA cron skipping.\n";
             continue;
         }
 
@@ -643,6 +651,7 @@ foreach ($tenants as $tenant) {
                 WHERE i.due_date = ?
                   AND i.status IN ('Pending','Partial','Overdue')
                   AND (NULLIF(c.whatsapp,'') IS NOT NULL OR NULLIF(c.phone,'') IS NOT NULL OR NULLIF(i.client_wa,'') IS NOT NULL)
+                {$rpSkip}
                 ORDER BY i.due_date ASC
             ");
             $stmt->execute([$reminderDate]);
@@ -690,6 +699,7 @@ foreach ($tenants as $tenant) {
                 WHERE i.due_date = CURDATE()
                   AND i.status IN ('Pending','Partial','Overdue')
                   AND (NULLIF(c.whatsapp,'') IS NOT NULL OR NULLIF(c.phone,'') IS NOT NULL OR NULLIF(i.client_wa,'') IS NOT NULL)
+                {$rpSkip}
                 ORDER BY i.due_date ASC
             ");
             $stmt->execute();
@@ -737,6 +747,7 @@ foreach ($tenants as $tenant) {
                 WHERE i.due_date < CURDATE()
                   AND i.status IN ('Pending','Partial','Overdue')
                   AND (NULLIF(c.whatsapp,'') IS NOT NULL OR NULLIF(c.phone,'') IS NOT NULL OR NULLIF(i.client_wa,'') IS NOT NULL)
+                {$rpSkip}
                 ORDER BY i.due_date ASC
             ");
             $stmt->execute();
@@ -789,6 +800,7 @@ foreach ($tenants as $tenant) {
                 WHERE i.due_date < CURDATE()
                   AND i.status IN ('Pending','Partial','Overdue')
                   AND (NULLIF(c.whatsapp,'') IS NOT NULL OR NULLIF(c.phone,'') IS NOT NULL OR NULLIF(i.client_wa,'') IS NOT NULL)
+                {$rpSkip}
                 ORDER BY i.due_date ASC
             ");
             $stmt->execute();

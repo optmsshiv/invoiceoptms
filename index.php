@@ -6194,6 +6194,39 @@ const SERVER = {
       </div>
     </div>
 
+    <!-- ─────────── PAUSE REMINDERS ─────────── -->
+    <div class="modal-overlay" id="modal-rem-pause">
+      <div class="modal" style="max-width:440px;overflow:hidden">
+        <div style="background:linear-gradient(135deg,#F59E0B,#B45309);padding:20px 24px;position:relative">
+          <button class="modal-close" onclick="closeModal('modal-rem-pause')" style="position:absolute;top:14px;right:16px;z-index:2;background:rgba(255,255,255,.18);color:#fff"><i class="fas fa-times"></i></button>
+          <div style="color:#fff;font-size:16px;font-weight:700"><i class="fas fa-pause-circle"></i> Pause Reminders</div>
+          <div style="color:rgba(255,255,255,.85);font-size:12px;margin-top:2px">No automatic WhatsApp or email reminders while paused</div>
+        </div>
+        <div class="modal-body" style="padding:20px 24px">
+          <div class="field"><label>Pause for</label>
+            <select id="rem-pause-scope" onchange="_remPauseFillTargets()">
+              <option value="client">A client (all their invoices)</option>
+              <option value="invoice">One invoice only</option>
+            </select>
+          </div>
+          <div class="field"><label id="rem-pause-target-label">Client</label>
+            <select id="rem-pause-target"></select>
+          </div>
+          <div class="field"><label>Pause until <span style="font-weight:400;color:var(--muted)">(optional — leave empty to pause until you resume)</span></label>
+            <input type="date" id="rem-pause-until">
+          </div>
+          <div class="field" style="margin-bottom:0"><label>Reason <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+            <input id="rem-pause-reason" maxlength="200" placeholder="e.g. Disputed bill / client asked for time">
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:12px;line-height:1.5">Invoices, statements and festival messages are not affected. You can still send a reminder by hand.</div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal('modal-rem-pause')">Cancel</button>
+          <button class="btn btn-primary" id="rem-pause-btn" onclick="confirmRemPause()" style="background:#B45309;border-color:#B45309"><i class="fas fa-pause"></i> Pause Reminders</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ─────────── UNDO CARRY FORWARD (owner only) ─────────── -->
     <div class="modal-overlay" id="modal-cf-undo">
       <div class="modal" style="max-width:460px;overflow:hidden">
@@ -6855,6 +6888,36 @@ Thank you for choosing {company_name}!
                 <div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}paid {{4}}remaining {{5}}due {{6}}link</div>
                 <div class="field"><label>🎉 Festival Greeting</label><div style="display:flex;gap:6px"><input id="tpl-name-festival" placeholder="festival_greeting" style="flex:1"><input id="tpl-lang-festival" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}company {{3}}phone</div></div>
                 <div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}company {{3}}phone</div>
+              </div>
+
+              <!-- Client welcome message (own Save button — stored by api/welcome.php) -->
+              <div id="wel-card" style="margin-top:16px;border:1.5px solid #A5D6A7;border-radius:12px;padding:16px;background:#F7FCF7">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+                  <div style="font-weight:800;font-size:14px;color:#1B5E20"><i class="fas fa-envelope-open-text"></i> Client Welcome Message</div>
+                  <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;margin:0;cursor:pointer"><input type="checkbox" id="wel-auto" checked> Tick "send welcome" by default when adding a client</label>
+                </div>
+                <div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5">Sent once to each new client by WhatsApp and email. WhatsApp needs an approved template (below); email uses your SMTP.</div>
+                <div class="field"><label>💬 WhatsApp template <span style="font-size:10px;color:var(--muted);font-weight:400">— {{1}}name {{2}}company {{3}}phone {{4}}payment details</span></label>
+                  <div style="display:flex;gap:6px"><input id="wel-wa-tpl" placeholder="client_welcome" style="flex:1"><input id="wel-wa-lang" placeholder="en_US" style="width:90px"></div></div>
+                <div class="field"><label>✉️ Email subject</label><input id="wel-subject" placeholder="Welcome to {company_name}"></div>
+                <div class="field"><label>✉️ Email message <span id="wel-biz-label" style="font-size:10px;color:var(--muted);font-weight:400"></span></label>
+                  <textarea id="wel-body" rows="12" style="width:100%;font-size:12.5px;line-height:1.5"></textarea>
+                  <div style="font-size:10.5px;color:var(--muted);margin-top:4px">Tags: {client_name} {company_name} {company_phone} {company_email} {upi}</div></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button class="btn btn-primary" id="wel-save-btn" onclick="welcomeSettingsSave()"><i class="fas fa-save"></i> Save Welcome Message</button>
+                  <button class="btn btn-outline" onclick="welcomeResetText()">Reset to default text</button>
+                </div>
+                <details style="margin-top:12px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#3949AB">client_welcome — UTILITY (submit this to Meta for approval)</summary>
+<pre style="font-size:11px;background:#fff;padding:8px;border-radius:6px;white-space:pre-wrap;margin-top:6px">Hello {{1}}, welcome to {{2}}! 🙏
+
+Thank you for choosing us. From now on we will share your invoices, payment reminders and receipts with you here on WhatsApp.
+
+Payments: {{4}}
+Questions? Call us on {{3}}.
+
+— {{2}}</pre>
+                  <div style="font-size:10.5px;color:var(--muted);margin-top:4px">Sample values for Meta: {{1}} Ravi Kumar · {{2}} Greenfield Traders · {{3}} 9876500000 · {{4}} UPI green@upi</div>
+                </details>
               </div>
 
               <!-- Suggested template content — collapsible -->
@@ -8485,8 +8548,18 @@ View Invoice: {{6}}</pre></details>
             <button class="btn btn-primary" style="font-size:12px" onclick="sendAllReminders()"><i class="fas fa-paper-plane"></i> Send All Now</button>
           </div>
           <div id="rem-queue-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px"></div>
+          <div id="rem-queue-paused-note" style="display:none;font-size:11.5px;color:#B45309;background:#FEF3C7;border-radius:8px;padding:6px 10px;margin-bottom:10px"></div>
           <div id="rem-queue-cards" style="display:flex;flex-direction:column;gap:8px"></div>
         </div>
+      </div>
+
+      <div class="dash-card" id="rem-pause-card" style="margin-bottom:16px">
+        <div class="card-header">
+          <span class="card-title"><i class="fas fa-pause-circle" style="color:#B45309"></i> Paused Reminders
+            <span id="rem-pause-count" style="background:#FEF3C7;color:#B45309;border-radius:20px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px;display:none">0</span></span>
+          <button class="btn btn-outline" id="rem-pause-add" style="font-size:12px;display:none" onclick="openRemPauseModal()"><i class="fas fa-pause"></i> Pause reminders…</button>
+        </div>
+        <div id="rem-pause-list" style="padding:4px 0"></div>
       </div>
 
       <div class="dash-card" id="promise-tracker-card" style="margin-bottom:16px">
@@ -8525,6 +8598,8 @@ View Invoice: {{6}}</pre></details>
             <option value="followup">Follow-up</option>
             <option value="balance_reminder">Balance</option>
             <option value="promise_reminder">Promise</option>
+            <option value="paused">Paused</option>
+            <option value="resumed">Resumed</option>
           </select>
           <select id="rem-hist-channel" onchange="window._remHistPage=1;_renderReminderHistory()" style="font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:6px">
             <option value="">All Channels</option>
@@ -9332,6 +9407,13 @@ View Invoice: {{6}}</pre></details>
           <button type="button" class="btn btn-outline" style="font-size:12px;padding:4px 10px" onclick="addExtraContactRow()"><i class="fas fa-plus"></i> Add Contact</button>
         </div>
         <div id="nc-extra-contacts" style="display:flex;flex-direction:column;gap:6px"></div>
+      </div>
+      <div id="nc-welcome-row" style="margin-top:14px;padding:10px 12px;background:#E8F5E9;border:1px solid #A5D6A7;border-radius:10px">
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:13px;font-weight:600;color:#1B5E20;margin:0">
+          <input type="checkbox" id="nc-welcome" checked style="margin-top:3px;width:16px;height:16px">
+          <span>Send a welcome message after adding
+            <span style="display:block;font-size:11.5px;font-weight:500;color:#2E7D32;margin-top:2px">By WhatsApp and email, to whichever contact details you enter above. Sent once per client.</span></span>
+        </label>
       </div>
     </div>
     <div class="modal-footer">
@@ -17779,6 +17861,10 @@ function renderClients() {
         ${!isInactive ? `<button class="btn btn-whatsapp" style="flex:1;font-size:12px" onclick="sendWAMessage('${c.wa}','${c.name}','','','')"><i class="fab fa-whatsapp"></i> Msg</button>` : ''}
         ${outstandingAmt > 0 ? `<button class="btn btn-outline" style="flex:1;font-size:12px;color:var(--amber);border-color:var(--amber)" onclick="sendAccountStatement('${c.id}')" title="Send Account Statement"><i class="fas fa-file-alt"></i> Statement</button>` : ''}
         <button class="btn btn-outline" style="flex:1;font-size:12px;color:var(--teal);border-color:var(--teal)" onclick="openOnboardingStatement('${c.id}')" title="Onboarding statement: since when, how much paid, month by month"><i class="fas fa-timeline"></i> Onboarding</button>
+        ${(STATE.canRemPause || remClientPause(c.id)) ? (remClientPause(c.id)
+          ? `<button class="btn" style="padding:9px 12px;font-size:12px;background:#FEF3C7;color:#B45309;border:1.5px solid #FCD34D" onclick="remResume('client','${c.id}')" title="Reminders are paused${remClientPause(c.id).until_date ? ' until ' + remClientPause(c.id).until_date : ''} — click to resume"><i class="fas fa-bell-slash"></i></button>`
+          : `<button class="btn btn-outline" style="padding:9px 12px;font-size:12px" onclick="openRemPauseModal('client','${c.id}')" title="Pause reminders for this client"><i class="fas fa-bell"></i></button>`) : ''}
+        ${!isInactive ? `<button class="btn btn-outline" style="padding:9px 12px;font-size:12px;color:#2E7D32;border-color:#A5D6A7" onclick="sendClientWelcome('${c.id}','${escHtml(c.name).replace(/'/g, '&#39;')}',{manual:true})" title="Send welcome message"><i class="fas fa-envelope-open-text"></i></button>` : ''}
         <button class="btn btn-outline" style="padding:9px 12px;font-size:12px" onclick="editClient('${c.id}')" title="Edit"><i class="fas fa-edit"></i></button>
         ${isInactive
           ? `<button class="btn" style="flex:1;font-size:12px;background:#E8F5E9;color:#2E7D32;border:1.5px solid #A5D6A7" onclick="toggleClientActive('${c.id}',true)" title="Re-activate client"><i class="fas fa-check-circle"></i> Activate</button>`
@@ -18008,6 +18094,85 @@ function createInvoiceForClient(id) {
   setTimeout(()=>{ updateClientDropdown(); fillClientForm(id); const s=document.getElementById('f-client-select');if(s)s.value=id; livePreview(); },80);
 }
 
+// ════════════════════════════════════════════════════════════════
+//  CLIENT WELCOME MESSAGE — WhatsApp + email, once per new client (api/welcome.php)
+// ════════════════════════════════════════════════════════════════
+let WEL = null;   // settings from the server
+
+async function welcomeSettingsLoad() {
+  try {
+    const r = await api('api/welcome.php?action=settings');
+    WEL = r.data || null;
+  } catch (e) { WEL = null; return; }
+  if (!WEL) return;
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+  const key = WEL.business === 'product' ? 'product' : 'service';
+  const a = document.getElementById('wel-auto'); if (a) a.checked = !!WEL.auto;
+  set('wel-wa-tpl', WEL.wa_template || ''); set('wel-wa-lang', WEL.wa_lang || 'en_US');
+  set('wel-subject', WEL.subject || WEL.defaults.subject);
+  set('wel-body', (key === 'product' ? WEL.body_product : WEL.body_service) || WEL.defaults[key]);
+  const lbl = document.getElementById('wel-biz-label');
+  if (lbl) lbl.textContent = key === 'product' ? '— wording for a products business' : '— wording for a services business';
+  const card = document.getElementById('wel-card');
+  if (card) card.querySelectorAll('input,textarea,button').forEach(el => { if (!WEL.can_edit && el.id !== '') el.disabled = true; });
+}
+
+function welcomeResetText() {
+  if (!WEL) return;
+  const key = WEL.business === 'product' ? 'product' : 'service';
+  document.getElementById('wel-body').value = WEL.defaults[key];
+  document.getElementById('wel-subject').value = WEL.defaults.subject;
+}
+
+async function welcomeSettingsSave() {
+  if (!WEL) { toast('⚠️ Welcome settings not loaded yet — reload the page', 'warning'); return; }
+  const key  = WEL.business === 'product' ? 'product' : 'service';
+  const body = document.getElementById('wel-body').value;
+  const subj = document.getElementById('wel-subject').value.trim();
+  // Store '' when the text is still the default, so later improvements to the default reach you
+  const payload = {
+    auto: document.getElementById('wel-auto').checked,
+    subject: subj === WEL.defaults.subject ? '' : subj,
+    body_service: key === 'service' ? (body.trim() === WEL.defaults.service.trim() ? '' : body) : (WEL.body_service || ''),
+    body_product: key === 'product' ? (body.trim() === WEL.defaults.product.trim() ? '' : body) : (WEL.body_product || ''),
+    wa_template: document.getElementById('wel-wa-tpl').value.trim(),
+    wa_lang: document.getElementById('wel-wa-lang').value.trim() || 'en_US',
+  };
+  const b = document.getElementById('wel-save-btn');
+  b.disabled = true;
+  try {
+    await api('api/welcome.php?action=settings', 'POST', payload);
+    toast('✅ Welcome message saved', 'success');
+    await welcomeSettingsLoad();
+  } catch (e) { toast('❌ ' + e.message, 'error'); }
+  b.disabled = false;
+}
+
+// Send the welcome to one client. Automatic after "Add Client"; manual from the client card.
+async function sendClientWelcome(clientId, name, opts) {
+  const manual = !!(opts && opts.manual);
+  const id = parseInt(String(clientId).replace(/\D/g, ''), 10);
+  if (!id) return;
+  const label = { whatsapp: 'WhatsApp', email: 'Email' };
+  const call = async force => (await api('api/welcome.php?action=send', 'POST', { client_id: id, force })).result;
+  try {
+    if (manual) toast('📨 Sending welcome message…', 'info');
+    let x = await call(false);
+    const chans = ['whatsapp', 'email'];
+    // Manual send on a client who was already welcomed: ask before sending again
+    if (manual && chans.every(c => x[c].status === 'already' || x[c].status === 'skipped') && chans.some(c => x[c].status === 'already')) {
+      const when = chans.map(c => x[c].reason).find(r => r && r.indexOf('Already') === 0) || 'Already sent';
+      if (!confirm(`${name} was already welcomed. ${when}.\n\nSend the welcome message again?`)) return;
+      x = await call(true);
+    }
+    const sent = chans.filter(c => x[c].status === 'sent').map(c => label[c]);
+    const problems = chans.filter(c => x[c].status === 'failed' || (x[c].status === 'skipped' && x[c].reason)).map(c => `${label[c]}: ${escHtml(x[c].reason)}`);
+    if (sent.length) toast(`✅ Welcome message sent to ${escHtml(name)} by ${sent.join(' &amp; ')}`, 'success', 5000);
+    if (problems.length) toast(`⚠️ Welcome — ${problems.join(' · ')}`, 'warning', 8000);
+    if (!sent.length && !problems.length) toast('ℹ️ Nothing to send — the welcome was already sent', 'info');
+  } catch (e) { toast('❌ Welcome message: ' + escHtml(e.message), 'error', 6000); }
+}
+
 function openAddClientModal() {
   STATE._editCid=null;
   ['nc-name','nc-person','nc-wa','nc-email','nc-gst','nc-addr','nc-landmark'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';}); 
@@ -18018,6 +18183,7 @@ function openAddClientModal() {
   const _ecwReset = document.getElementById('nc-extra-contacts'); if(_ecwReset) _ecwReset.innerHTML = '';
   const hdr=document.querySelector('#modal-addclient .modal-header span');if(hdr)hdr.textContent='Add New Client';
   const btn=document.querySelector('#modal-addclient .modal-footer .btn-primary');if(btn)btn.textContent='Add Client';
+  const _wr=document.getElementById('nc-welcome-row'); if(_wr){ _wr.style.display=''; const _wc=document.getElementById('nc-welcome'); if(_wc) _wc.checked = !(typeof WEL!=='undefined' && WEL && WEL.auto===false); }
   openModal('modal-addclient');
 }
 
@@ -18155,6 +18321,7 @@ async function saveNewClient() {
   const saveBtn = document.querySelector('#modal-addclient .modal-footer .btn-primary');
   const cancelBtn = document.querySelector('#modal-addclient .modal-footer .btn-outline');
   const isEdit = !!STATE._editCid;
+  const _sendWelcome = !isEdit && !!document.getElementById('nc-welcome')?.checked;
   const origLabel = saveBtn ? saveBtn.textContent : '';
   if (saveBtn) {
     saveBtn.disabled = true;
@@ -18194,6 +18361,8 @@ async function saveNewClient() {
         active: 1, tags: payload.tags, extra_contacts: payload.extra_contacts
       };
       STATE.clients.push(savedClient);
+      // Welcome message (WhatsApp + email) — runs in the background; the toast reports the outcome
+      if (_sendWelcome && resp?.id && (payload.email || payload.wa)) sendClientWelcome(resp.id, name);
     }
     updateClientDropdown(); renderClients(); populateWAClientDropdown();
     closeModal('modal-addclient');
@@ -18249,6 +18418,7 @@ function editClient(id) {
   }
   const hdr=document.querySelector('#modal-addclient .modal-header span'); if(hdr) hdr.textContent='Edit Client';
   const btn=document.querySelector('#modal-addclient .modal-footer .btn-primary'); if(btn) btn.textContent='Update Client';
+  const _wr2=document.getElementById('nc-welcome-row'); if(_wr2) _wr2.style.display='none';   // welcome is for NEW clients only
   openModal('modal-addclient');
 }
 
@@ -20991,7 +21161,7 @@ function populatePurchaseListFilters() {
     const cur = ptSel.value;
     const types = [...new Set((STATE.purchases||[]).map(p => (p.payment_type||'').trim()).filter(Boolean))].sort();
     ptSel.innerHTML = '<option value="">All Payment Modes</option>' +
-      types.map(t => `<option ${t===cur?'selected':''}>${escHtml(t)}</option>`).join('');
+      types.map(t => `<option value="${escHtml(t)}" ${t===cur?'selected':''}>${escHtml(pmLabel(t))}</option>`).join('');
   }
   const fromEl = document.getElementById('pl-f-from'), toEl = document.getElementById('pl-f-to');
   if (fromEl && toEl && !fromEl.value && !toEl.value) {
@@ -32914,6 +33084,9 @@ async function loadFeatureData() {
     remindedAt:  p.reminded_at
   }));
     if (remR.value?.settings) STATE._remSettings = remR.value.settings;
+    STATE.remPauses   = remR.value.pauses || [];   // active 'pause reminders' entries
+    if (typeof welcomeSettingsLoad === 'function') welcomeSettingsLoad();
+    STATE.canRemPause = !!remR.value.can_pause;
     // Also seed from settings table (before_days etc saved there by saveReminderSettings)
     if (!STATE._remSettings || !STATE._remSettings.before_days) {
       const cfg = STATE.settings || {};
@@ -35222,6 +35395,119 @@ async function saveReminderSettings() {
   } catch(e) { toast('❌ '+e.message,'error'); }
 }
 
+// ════════════════════════════════════════════════════════════════
+//  PAUSE REMINDERS — per client or per invoice (optional end date)
+//  Stored by api/reminders.php; the WhatsApp and email crons skip paused
+//  clients/invoices. Manual sends still work, after a confirmation.
+// ════════════════════════════════════════════════════════════════
+function _remToday() {
+  const n = new Date();
+  return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+}
+function _remActivePauses() {
+  const t = _remToday();
+  return (STATE.remPauses || []).filter(p => !p.until_date || String(p.until_date).slice(0, 10) >= t);
+}
+const _remNum = v => parseInt(String(v == null ? '' : v).replace(/\D/g, ''), 10) || 0;   // ids may carry a prefix in the UI
+function remClientPause(clientId)  { return _remActivePauses().find(p => p.scope === 'client'  && _remNum(p.ref_id) === _remNum(clientId)) || null; }
+function remInvoicePause(invId)    { return _remActivePauses().find(p => p.scope === 'invoice' && _remNum(p.ref_id) === _remNum(invId))    || null; }
+function remPausedFor(inv)         { return remInvoicePause(inv.id) || remClientPause(inv.client) || null; }
+
+function _remPauseFillTargets() {
+  const scope = document.getElementById('rem-pause-scope').value;
+  const sel   = document.getElementById('rem-pause-target');
+  const lbl   = document.getElementById('rem-pause-target-label');
+  if (scope === 'client') {
+    lbl.textContent = 'Client';
+    sel.innerHTML = (STATE.clients || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)))
+      .map(c => `<option value="${escHtml(c.id)}">${escHtml(c.name)}</option>`).join('');
+  } else {
+    lbl.textContent = 'Invoice';
+    sel.innerHTML = (STATE.invoices || []).filter(i => !['Paid', 'Cancelled', 'Draft'].includes(i.status))
+      .map(i => `<option value="${escHtml(i.id)}">${escHtml(i.num || i.invoice_number || i.id)} — ${escHtml(i.clientName || i.client_name || '')}</option>`).join('');
+  }
+}
+
+function openRemPauseModal(scope, id) {
+  if (!STATE.canRemPause) { toast('⚠️ Only the owner (or someone given this permission) can pause reminders', 'warning'); return; }
+  document.getElementById('rem-pause-scope').value = scope === 'invoice' ? 'invoice' : 'client';
+  _remPauseFillTargets();
+  if (id) {
+    // When opened from an invoice row, offer the client too: default to that one invoice
+    const t = document.getElementById('rem-pause-target');
+    t.value = String(id);
+  }
+  document.getElementById('rem-pause-until').value = '';
+  document.getElementById('rem-pause-until').min = _remToday();
+  document.getElementById('rem-pause-reason').value = '';
+  const b = document.getElementById('rem-pause-btn');
+  b.disabled = false; b.innerHTML = '<i class="fas fa-pause"></i> Pause Reminders';
+  openModal('modal-rem-pause');
+}
+
+async function confirmRemPause() {
+  const scope  = document.getElementById('rem-pause-scope').value;
+  const refId  = _remNum(document.getElementById('rem-pause-target').value);
+  const until  = document.getElementById('rem-pause-until').value;
+  const reason = document.getElementById('rem-pause-reason').value.trim();
+  if (!refId) { toast('⚠️ Choose a ' + (scope === 'client' ? 'client' : 'invoice'), 'warning'); return; }
+  if (until && until < _remToday()) { toast('⚠️ The end date cannot be in the past', 'warning'); return; }
+  const b = document.getElementById('rem-pause-btn');
+  if (b.disabled) return;
+  b.disabled = true; b.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Pausing…';
+  try {
+    const r = await api('api/reminders.php?action=pause', 'POST', { scope, ref_id: refId, until_date: until || null, reason });
+    STATE.remPauses = r.data || [];
+    closeModal('modal-rem-pause');
+    toast('⏸ Reminders paused' + (until ? ' until ' + until : ' until you resume them'), 'success');
+    _remRefreshPauseViews();
+  } catch (e) {
+    toast('❌ ' + e.message, 'error');
+    b.disabled = false; b.innerHTML = '<i class="fas fa-pause"></i> Pause Reminders';
+  }
+}
+
+async function remResume(scope, refId) {
+  if (!STATE.canRemPause) { toast('⚠️ Only the owner (or someone given this permission) can resume reminders', 'warning'); return; }
+  const cur = scope === 'client' ? remClientPause(refId) : remInvoicePause(refId);
+  if (!confirm('Resume automatic reminders' + (cur && cur.ref_name ? ' for ' + cur.ref_name : '') + '?')) return;
+  try {
+    const r = await api('api/reminders.php?action=resume', 'POST', { scope, ref_id: _remNum(refId) });
+    STATE.remPauses = r.data || [];
+    toast('▶️ Reminders resumed', 'success');
+    _remRefreshPauseViews();
+  } catch (e) { toast('❌ ' + e.message, 'error'); }
+}
+
+function _remRefreshPauseViews() {
+  _renderRemPauses();
+  if (typeof _buildReminderQueue === 'function' && document.getElementById('rem-queue-cards')) _buildReminderQueue();
+  if (typeof renderClients === 'function' && document.getElementById('page-clients')?.classList.contains('active')) renderClients();
+}
+
+function _renderRemPauses() {
+  const el = document.getElementById('rem-pause-list');
+  if (!el) return;
+  const list = _remActivePauses();
+  const cnt = document.getElementById('rem-pause-count');
+  if (cnt) { cnt.textContent = list.length; cnt.style.display = list.length ? 'inline-block' : 'none'; }
+  const add = document.getElementById('rem-pause-add');
+  if (add) add.style.display = STATE.canRemPause ? '' : 'none';
+  if (!list.length) {
+    el.innerHTML = '<div style="text-align:center;padding:18px;color:var(--muted);font-size:13px">No paused reminders — every client with a due or overdue invoice is being reminded.</div>';
+    return;
+  }
+  el.innerHTML = list.map(p => `
+    <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border);flex-wrap:wrap">
+      <i class="fas ${p.scope === 'client' ? 'fa-user' : 'fa-file-invoice'}" style="color:#B45309"></i>
+      <div style="flex:1;min-width:160px">
+        <div style="font-weight:700;font-size:13px">${escHtml(p.ref_name || '')} <span style="font-weight:500;font-size:11px;color:var(--muted)">${p.scope === 'client' ? 'client' : 'invoice'}</span></div>
+        <div style="font-size:11.5px;color:var(--muted)">${p.until_date ? 'Paused until ' + escHtml(String(p.until_date).slice(0, 10)) : 'Paused until you resume'}${p.reason ? ' · ' + escHtml(p.reason) : ''}${p.created_by_name ? ' · by ' + escHtml(p.created_by_name) : ''}</div>
+      </div>
+      ${STATE.canRemPause ? `<button class="btn btn-outline" style="font-size:12px" onclick="remResume('${p.scope}','${p.ref_id}')"><i class="fas fa-play"></i> Resume</button>` : ''}
+    </div>`).join('');
+}
+
 function renderReminders() {
   const cfg   = getReminderSettings();
   if (document.getElementById('rem-before-days'))  document.getElementById('rem-before-days').value  = cfg.beforeDays||3;
@@ -35235,6 +35521,7 @@ function renderReminders() {
   // Keep WA page followup label in sync with Reminder page setting
   const _wfl = document.getElementById('wa-followup-days-label');
   if (_wfl) _wfl.textContent = cfg.overdueFreq || 7;
+  _renderRemPauses();
   _buildReminderQueue();
   _renderPromiseTracker();
   _renderReminderHistory();
@@ -35247,6 +35534,7 @@ function _buildReminderQueue() {
   const cfg   = getReminderSettings();
   const today = new Date(); today.setHours(0,0,0,0);
   const queue = [];
+  let _pausedHidden = 0;   // invoices left out of the queue because reminders are paused
 
   // Build overdue count per invoice to respect maxOverdue limit in queue
   const _queueOverdueCount = {};
@@ -35263,7 +35551,7 @@ function _buildReminderQueue() {
       _queueOverdueCount[entry.invNum] = (_queueOverdueCount[entry.invNum] || 0) + 1;
     }
     // Track skipped-today: suppress from queue for rest of day
-    if (entry.status === 'skipped' && entry.invNum) {
+    if (entry.status === 'skipped' && entry.invNum && entry.type !== 'paused' && entry.type !== 'resumed') {
       const entryDate = (entry.ts || '').slice(0, 10);
       if (entryDate === _todayStr) _skippedTodayNums.add(entry.invNum);
     }
@@ -35280,6 +35568,8 @@ function _buildReminderQueue() {
     const invNum       = inv.num || inv.invoice_number || '';
     // Suppress invoices manually skipped today — reappear tomorrow
     if (_skippedTodayNums.has(invNum)) return;
+    // Reminders paused for this client or invoice — keep it out of the queue (and out of "Send All Now")
+    if (remPausedFor(inv)) { _pausedHidden++; return; }
 
     if (inv.status === 'Overdue' || daysOverdue > 0) {
       // Skip if already hit maxOverdue limit
@@ -35320,6 +35610,12 @@ function _buildReminderQueue() {
   if (waQueuedPill && waQueuedCount) {
     waQueuedCount.textContent = queue.length;
     waQueuedPill.style.display = queue.length ? 'inline-flex' : 'none';
+  }
+
+  const _pn = document.getElementById('rem-queue-paused-note');
+  if (_pn) {
+    _pn.style.display = _pausedHidden ? 'block' : 'none';
+    _pn.innerHTML = `<i class="fas fa-pause-circle"></i> ${_pausedHidden} invoice(s) not shown — reminders are paused for them (see Paused Reminders below).`;
   }
 
   // ── Stats bar ────────────────────────────────────────────────
@@ -35426,6 +35722,7 @@ function _buildReminderQueue() {
         <div style="display:flex;gap:4px;align-items:center">
           ${hasContact ? `<button onclick="sendReminderNow('${q.inv.id}','${ch}','${q.type}')" style="display:inline-flex;align-items:center;gap:3px;padding:3px 9px;background:#25D36615;color:#1a7a3c;border:1px solid #25D36635;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;white-space:nowrap"><i class="${chIcon}" style="font-size:10px"></i> Send</button>` : `<span style="font-size:10px;color:var(--muted);padding:3px 6px">No contact</span>`}
           <button onclick="openPromiseModal('${q.inv.id}')" style="padding:3px 8px;background:#EDE9FE;color:#6D28D9;border:1px solid #C4B5FD;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600" title="Record promise to pay">🤝</button>
+          ${STATE.canRemPause ? `<button onclick="openRemPauseModal('invoice','${q.inv.id}')" style="padding:3px 8px;background:#FEF3C7;color:#B45309;border:1px solid #FCD34D;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600" title="Pause reminders for this invoice or client">⏸</button>` : ''}
           <button onclick="sendReminderNow('${q.inv.id}','skip')" style="padding:3px 8px;background:var(--bg);color:var(--muted);border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:11px" title="Skip this reminder">Skip</button>
         </div>
       </td>
@@ -35477,6 +35774,11 @@ function _buildReminderQueue() {
 function sendReminderNow(invId, channel, qtype) {
   const inv = STATE.invoices.find(i => String(i.id) === String(invId));
   if (!inv) return;
+  // A paused client/invoice can still be reminded by hand — but only after an explicit OK
+  if (channel !== 'skip') {
+    const _rp = remPausedFor(inv);
+    if (_rp && !confirm(`Reminders are paused for ${_rp.scope === 'client' ? 'this client' : 'this invoice'}${_rp.reason ? ' (' + _rp.reason + ')' : ''}.\n\nSend this reminder anyway?`)) return;
+  }
   const c = STATE.clients.find(x => String(x.id) === String(inv.client)) || {};
 
   // Determine message type: overdue if status is Overdue OR due date already passed
@@ -35640,6 +35942,8 @@ function _renderReminderHistory() {
     balance_reminder:{bg:'#FFF4E5',color:'#92400E',bdr:'#FCD34D',icon:'fa-wallet',              label:'Bal. Reminder',alert:false},
     promise_reminder:{bg:'#EDE9FE',color:'#6D28D9',bdr:'#C4B5FD',icon:'fa-handshake',           label:'Promise',      alert:false},
     paid:            {bg:'#EDFAF0',color:'#1E7E34',bdr:'#C0DD97',icon:'fa-check-circle',        label:'Paid',         alert:false},
+    paused:          {bg:'#FEF3C7',color:'#B45309',bdr:'#FCD34D',icon:'fa-pause-circle',        label:'Paused',       alert:false},
+    resumed:         {bg:'#EDFAF0',color:'#1E7E34',bdr:'#C0DD97',icon:'fa-play-circle',         label:'Resumed',      alert:false},
   };
 
   const chanBadge = ch => {
