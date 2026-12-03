@@ -203,7 +203,7 @@ function waCronSendDirect(string $token, string $pid, string $toPhone,
 // ── Log to wa_message_log (same table as browser sends) ──────────
 function waCronLog($db, int $invId, string $type, array $inv, string $tplName, bool $ok): void {
     // Include hour in entry_id so re-runs in different send windows get new entries
-    $entryId = 'cron_' . $invId . '_' . $type . '_' . date('YmdH');
+    $entryId = 'cron_' . $invId . '_' . $type . '_' . date('YmdHi');
     $status  = $ok ? 'sent_api' : 'failed';
     $client  = $inv['client_name'] ?? '';
     $phone   = $inv['c_phone']     ?? '';
@@ -261,11 +261,22 @@ function waAlreadySentToday($db, int $invId, string $type): bool {
              AND status IN ('sent_api','sent_web') LIMIT 1"
         );
         $stmt->execute([(string)$invId, $type]);
-        return (bool)$stmt->fetch();
+        if ((bool)$stmt->fetch()) return true;
+        return waFailedToday($db, $invId, $type) >= WA_MAX_FAILS_PER_DAY;   // give up for today after 3 failures
     } catch (Exception $e) {
         return false;
     }
 }
+
+// ── Failed attempts today (stops a bad number / template being retried all day) ──
+function waFailedToday($db, int $invId, string $type): int {
+    try {
+        $stmt = $db->prepare("SELECT COUNT(*) FROM wa_message_log WHERE inv_id=? AND type=? AND status='failed' AND DATE(ts)=CURDATE()");
+        $stmt->execute([(string)$invId, $type]);
+        return (int)$stmt->fetchColumn();
+    } catch (Exception $e) { return 0; }
+}
+const WA_MAX_FAILS_PER_DAY = 3;
 
 // ── Count total sends of a type for an invoice ───────────────────
 function waCountSent($db, int $invId, string $type): int {
@@ -597,18 +608,26 @@ foreach ($tenants as $tenant) {
         if ($sendHour !== null) {
             $nowTotalMin  = (int)date('G') * 60 + (int)date('i');
             $sendTotalMin = $sendHour * 60 + $sendMinute;
-            $diffMin      = abs($nowTotalMin - $sendTotalMin);
-            if ($diffMin > 20 && !isset($_GET['force']) && !defined('CRON_FORCE')) {
-                echo "[" . date('Y-m-d H:i:s') . "] Not in send window (configured: " .
-                     sprintf('%02d:%02d', $sendHour, $sendMinute) . " IST, now: " . date('H:i') .
-                     ", diff: {$diffMin} min, tolerance ±20 min). Exiting.\n";
+            $diffMin      = $nowTotalMin - $sendTotalMin;
+            // Catch-up: from the configured time until midnight. If the server or cron was down at the
+            // exact time, the reminders still go out later the same day. The per-day duplicate guards
+            // (and the failed-attempt cap) stop anything being sent twice.
+            if ($diffMin < 0 && !isset($_GET['force']) && !defined('CRON_FORCE')) {
+                echo "[" . date('Y-m-d H:i:s') . "] Not yet send time (configured: " .
+                     sprintf('%02d:%02d', $sendHour, $sendMinute) . " IST, now: " . date('H:i') . "). Exiting.\n";
                 continue;
             }
-            echo "[" . date('Y-m-d H:i:s') . "] Send window OK (configured: " .
-                 sprintf('%02d:%02d', $sendHour, $sendMinute) . " IST, diff: {$diffMin} min).\n";
+            echo "[" . date('Y-m-d H:i:s') . "] Send time reached (configured: " .
+                 sprintf('%02d:%02d', $sendHour, $sendMinute) . " IST, " . $diffMin . " min ago).\n";
         } else {
             echo "[" . date('Y-m-d H:i:s') . "] send_hour not configured — skipping time guard, running now.\n";
         }
+
+        // ── Invoices that cannot be reminded (no phone number): record why, once ──
+        try {
+            $nSkip = rpLogNoContact($db, 'whatsapp', $remindDays, $onDue, $autoRemind, $autoOverdue || $autoFollowup);
+            if ($nSkip) echo "[WA Skipped] {$nSkip} invoice(s) have no phone number — logged in Reminder history\n";
+        } catch (Throwable $eSk) { error_log('wa_cron skip log: ' . $eSk->getMessage()); }
 
         // ── Template names/langs from settings ───────────────────────────
         $tplReminder = $cfg['wa_tpl_name_reminder'] ?? 'payment_reminder';
@@ -815,7 +834,8 @@ foreach ($tenants as $tenant) {
                     $fuCount  = waCountSent($db, $invId, 'invoice_followup');
                     if ($fuCount >= $maxFollowup) return false; // cap reached
                     $lastSent = waLastSent($db, $invId, ['payment_overdue', 'invoice_followup']);
-                    if ($lastSent && strtotime($lastSent) > strtotime("-{$followupDays} days")) return false; // too soon
+                    // compare calendar days (not clock time) so the interval does not drift later by the time of day
+                    if ($lastSent && date('Y-m-d', strtotime($lastSent)) > date('Y-m-d', strtotime("-{$followupDays} days"))) return false; // too soon
                     if (waAlreadySentToday($db, $invId, 'invoice_followup')) return false;
                     if (waHasActivePromise($db, $invId)) return false;
                     return true;

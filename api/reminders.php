@@ -428,6 +428,11 @@ try {
     // FIX #2: Removed && $isLog — DELETE always clears the log regardless of query param.
     // There is only one DELETE action in this endpoint, so ?log=1 guard was wrong.
     if ($method === 'DELETE') {
+        if (!in_array($_SESSION['user_role'] ?? '', ['owner', 'super_admin', 'admin'], true)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'Only the owner or an admin can clear the reminder history.']);
+            exit;
+        }
         $db->exec('DELETE FROM reminder_log');
         echo json_encode(['success' => true]);
         exit;

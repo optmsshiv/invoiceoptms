@@ -13214,6 +13214,9 @@ function openRowMenu(e, id) {
     ${canCancel ? `<div class="rm-item" onclick="rowMenuAction('cancel')" style="color:#E65100"><i class="fas fa-ban"></i> Cancel Invoice</div>` : ''}
     ${st === 'Partial' ? `<div class="rm-item" onclick="rowMenuAction('balance-reminder')" style="color:#D97706;font-weight:700"><i class="fas fa-bell"></i> Send Balance Reminder</div>` : ''}
     ${(isPaid || st === 'Partial' || isCancelled) ? `<div class="rm-item" onclick="rowMenuAction('credit-note')" style="color:#6A1B9A;font-weight:600"><i class="fas fa-file-circle-minus"></i> Issue Credit Note</div>` : ''}
+    ${(STATE.canRemPause && ['Pending','Partial','Overdue'].includes(st)) ? (typeof remInvoicePause === 'function' && remInvoicePause(id)
+        ? `<div class="rm-item" onclick="rowMenuAction('rem-resume')" style="color:#15803D;font-weight:600"><i class="fas fa-play"></i> Resume Reminders</div>`
+        : `<div class="rm-item" onclick="rowMenuAction('rem-pause')" style="color:#B45309;font-weight:600"><i class="fas fa-pause"></i> Pause Reminders</div>`) : ''}
     ${!isEstimate ? `<div class="rm-item" onclick="rowMenuAction('make-recurring')" style="color:var(--purple);font-weight:600"><i class="fas fa-sync-alt"></i> Make Recurring</div>` : ''}
     <div class="rm-item rm-danger" onclick="rowMenuAction('delete')"><i class="fas fa-trash"></i> Delete</div>`;
   // Smart positioning: flip upward if near screen bottom
@@ -13246,6 +13249,8 @@ function rowMenuAction(action) {
   if (action === 'paid')         { openPaidModal(id); return; }
   if (action === 'delete')       { openDeleteModal(id); return; }
   if (action === 'make-pending') { changeInvoiceStatus(id, 'Pending'); return; }
+  if (action === 'rem-pause')    { openRemPauseModal('invoice', id); return; }
+  if (action === 'rem-resume')   { remResume('invoice', id); return; }
   if (action === 'convert-estimate') { convertEstimateToInvoice(id); return; }
   if (action === 'credit-note')  { openCreditNoteModal(inv); return; }
   if (action === 'cancel')       { confirmCancelInvoice(id); return; }

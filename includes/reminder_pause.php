@@ -73,4 +73,45 @@ if (!function_exists('rpEnsureSchema')) {
                            WHERE released_at IS NULL AND (until_date IS NULL OR until_date >= CURDATE())
                            ORDER BY created_at DESC")->fetchAll(PDO::FETCH_ASSOC);
     }
+
+    /**
+     * Log invoices that SHOULD get an automatic reminder but cannot, because the client
+     * has no WhatsApp/phone (channel 'whatsapp') or no email (channel 'email').
+     * Written once per invoice and type to reminder_log as status 'skipped', so the
+     * Reminder history shows the reason instead of the invoice silently never being reminded.
+     * Returns the number of rows written.
+     */
+    function rpLogNoContact(PDO $db, string $channel, int $remindDays, bool $onDue, bool $autoRemind, bool $autoOverdue): int {
+        if (!$autoRemind && !$autoOverdue) return 0;
+        $isWa  = ($channel === 'whatsapp');
+        $noWho = $isWa
+            ? "NULLIF(c.whatsapp,'') IS NULL AND NULLIF(c.phone,'') IS NULL AND NULLIF(i.client_wa,'') IS NULL"
+            : "NULLIF(c.email,'') IS NULL AND NULLIF(i.client_email,'') IS NULL";
+        $when = [];
+        if ($autoRemind)  $when[] = "i.due_date = DATE_ADD(CURDATE(), INTERVAL " . max(1, $remindDays) . " DAY)";
+        if ($autoRemind && $onDue) $when[] = "i.due_date = CURDATE()";
+        if ($autoOverdue) $when[] = "i.due_date < CURDATE()";
+        $sql = "SELECT i.id, i.invoice_number, i.due_date, COALESCE(c.name, i.client_name) AS client_name
+                FROM invoices i LEFT JOIN clients c ON c.id = i.client_id
+                WHERE i.status IN ('Pending','Partial','Overdue')
+                  AND (" . implode(' OR ', $when) . ")
+                  AND {$noWho}" . rpSkipSql('i') . "
+                ORDER BY i.due_date ASC LIMIT 200";
+        $rows = $db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+        $label = $isWa ? 'no WhatsApp / phone number on file' : 'no email address on file';
+        $chk = $db->prepare("SELECT 1 FROM reminder_log WHERE invoice_id=? AND type=? AND channel=? AND status='skipped' AND message LIKE ? LIMIT 1");
+        $ins = $db->prepare("INSERT INTO reminder_log (invoice_id, invoice_num, client_name, type, channel, status, message, sent_at)
+                             VALUES (?,?,?,?,?,?,?,NOW())");
+        $n = 0;
+        $today = date('Y-m-d');
+        foreach ($rows as $r) {
+            $type = ($r['due_date'] < $today) ? 'overdue' : 'due_reminder';
+            $chk->execute([$r['id'], $type, $channel, '%' . $label . '%']);
+            if ($chk->fetchColumn()) continue;
+            $ins->execute([$r['id'], $r['invoice_number'], $r['client_name'], $type, $channel, 'skipped',
+                           '[cron] Reminder not sent — ' . $label . ' (add it on the client to enable reminders)']);
+            $n++;
+        }
+        return $n;
+    }
 }

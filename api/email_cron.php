@@ -555,15 +555,16 @@ foreach ($tenants as $tenant) {
         if ($sendHour !== null) {
             $nowTotalMin  = (int)date('G') * 60 + (int)date('i');
             $sendTotalMin = $sendHour * 60 + $sendMinute;
-            $diffMin      = abs($nowTotalMin - $sendTotalMin);
-            if ($diffMin > 20 && !isset($_GET['force']) && !defined('CRON_FORCE')) {
-                echo "[" . date('Y-m-d H:i:s') . "] Not in send window (configured: " .
-                     sprintf('%02d:%02d', $sendHour, $sendMinute) . " IST, now: " . date('H:i') .
-                     ", diff: {$diffMin} min, tolerance ±20 min). Exiting.\n";
+            $diffMin      = $nowTotalMin - $sendTotalMin;
+            // Catch-up: from the configured time until midnight, so a missed run still sends later the same day.
+            // The per-day duplicate guards stop anything going out twice.
+            if ($diffMin < 0 && !isset($_GET['force']) && !defined('CRON_FORCE')) {
+                echo "[" . date('Y-m-d H:i:s') . "] Not yet send time (configured: " .
+                     sprintf('%02d:%02d', $sendHour, $sendMinute) . " IST, now: " . date('H:i') . "). Exiting.\n";
                 continue;
             }
-            echo "[" . date('Y-m-d H:i:s') . "] Send window OK (configured: " .
-                 sprintf('%02d:%02d', $sendHour, $sendMinute) . " IST, diff: {$diffMin} min).\n";
+            echo "[" . date('Y-m-d H:i:s') . "] Send time reached (configured: " .
+                 sprintf('%02d:%02d', $sendHour, $sendMinute) . " IST, " . $diffMin . " min ago).\n";
         } else {
             echo "[" . date('Y-m-d H:i:s') . "] send_hour not configured — skipping time guard, running now.\n";
         }
@@ -572,6 +573,13 @@ foreach ($tenants as $tenant) {
             echo "[" . date('Y-m-d H:i:s') . "] All email automation is OFF. Nothing to do.\n";
             continue;
         }
+
+        // ── Invoices that cannot be reminded (no email address): record why, once ──
+        try {
+            $_onDueSk = ($remSettings['on_due'] ?? $cfg['on_due'] ?? '1') == '1';
+            $nSkip = rpLogNoContact($db, 'email', $remindDays, $_onDueSk, $autoRemind, $autoOverdue || $autoFollowup);
+            if ($nSkip) echo "[Email Skipped] {$nSkip} invoice(s) have no email address — logged in Reminder history\n";
+        } catch (Throwable $eSk) { error_log('email_cron skip log: ' . $eSk->getMessage()); }
 
         // ── SMTP config: prefer default profile, fall back to settings ───
         $smtp = [];
@@ -858,7 +866,7 @@ foreach ($tenants as $tenant) {
                     $lastStmt = $db->prepare("SELECT MAX(created_at) FROM email_logs WHERE invoice_id=? AND type IN ('followup','overdue')");
                     $lastStmt->execute([$invId]);
                     $lastSent = $lastStmt->fetchColumn();
-                    if ($lastSent && strtotime($lastSent) > strtotime("-{$followupDays} days")) return false;
+                    if ($lastSent && date('Y-m-d', strtotime($lastSent)) > date('Y-m-d', strtotime("-{$followupDays} days"))) return false;   // calendar days: no drift
                     if (emailHasActivePromise($db, $invId)) return false;
                     return true;
                 });
@@ -913,8 +921,8 @@ foreach ($tenants as $tenant) {
         if ($autoRecurring) {
             $stmt = $db->prepare("
                 SELECT i.*,
-                       c.email      AS c_email,
-                       c.name       AS client_name,
+                       COALESCE(NULLIF(c.email,''), NULLIF(i.client_email,'')) AS c_email,
+                       COALESCE(c.name, i.client_name) AS client_name,
                        rs.client_id AS rec_client_id
                 FROM invoices i
                 LEFT JOIN clients c ON c.id = i.client_id
@@ -941,10 +949,10 @@ foreach ($tenants as $tenant) {
                     $os = $db->prepare("
                         SELECT invoice_number, grand_total, amount, status, due_date
                         FROM invoices
-                        WHERE (client_id=? OR client=?) AND status IN ('Pending','Overdue','Partial') AND id != ?
+                        WHERE client_id=? AND status IN ('Pending','Overdue','Partial') AND id != ?
                         ORDER BY due_date ASC
                     ");
-                    $os->execute([$inv['client_id'] ?? 0, $inv['client_id'] ?? 0, $invId]);
+                    $os->execute([$inv['client_id'] ?? 0, $invId]);
                     $prev = $os->fetchAll(PDO::FETCH_ASSOC);
                     if ($prev) {
                         $lines = [];
@@ -955,8 +963,8 @@ foreach ($tenants as $tenant) {
                             $lines[] = "  #{$p['invoice_number']} — {$sym}" . number_format($pAmt, 2) . " ({$p['status']}) Due: {$p['due_date']}";
                         }
                         $outstandingDues =
-                            "Previous Outstanding Dues:" .
-                            implode("", $lines) . "" .
+                            "Previous Outstanding Dues:\n" .
+                            implode("\n", $lines) . "\n\n" .
                             "Total Payable (all invoices): " . ($inv['currency'] ?? '₹') . number_format($totalPayable, 2);
                     }
                 } catch (Exception $e) {}
