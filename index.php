@@ -15485,7 +15485,10 @@ function buildTpl2(d, sc, itemsHTML, gstColHeader, rowNumHeader='', itemsHTML2='
         // Partial: always show the breakdown. Paid: only show it when the invoice was
         // settled across multiple instalments — a single one-off full payment is already
         // covered by the "Paid On" date in the header, so no need to repeat it here.
-        if (!(isPartial2 || (isPaid2 && pays2.length > 1))) return '';
+        // A single full payment that carried a settlement discount must still show it, otherwise the
+        // invoice total and the amount paid look like they don't add up.
+        const hasSettle2 = pays2.some(p => parseFloat(p.settlement_discount||0) > 0.001);
+        if (!(isPartial2 || (isPaid2 && (pays2.length > 1 || hasSettle2)))) return '';
         const totalPaid2   = pays2.reduce((s,p) => s + parseFloat(p.amount||0), 0);
         const totalSettle2 = pays2.reduce((s,p) => s + parseFloat(p.settlement_discount||0), 0);
         const remaining2   = Math.max(0, (d.grand||0) - totalPaid2 - totalSettle2);
@@ -15495,7 +15498,7 @@ function buildTpl2(d, sc, itemsHTML, gstColHeader, rowNumHeader='', itemsHTML2='
           const meth = p.method||'';
           const pSettle2 = parseFloat(p.settlement_discount||0);
           return `<div style="display:flex;justify-content:space-between;font-size:11px;padding:4px 0;border-bottom:1px dashed ${T.totbr}">
-            <span style="color:#388E3C">${meth.startsWith('Split')?'⚡':'✓'} Instalment ${i+1}${dtF?' · '+dtF:''}${meth?' · '+meth.replace('Split: ','').substring(0,28):''}${pSettle2>0?' (incl. '+fmt_money(pSettle2,d.sym)+' disc)':''}</span>
+            <span style="color:#388E3C">${meth.startsWith('Split')?'⚡':'✓'} ${pays2.length>1?'Instalment '+(i+1):'Payment'}${dtF?' · '+dtF:''}${meth?' · '+meth.replace('Split: ','').substring(0,28):''}${pSettle2>0?' (incl. '+fmt_money(pSettle2,d.sym)+' disc)':''}</span>
             <span style="font-family:monospace;font-weight:600;color:#388E3C">-${fmt_money(parseFloat(p.amount||0),d.sym)}</span>
           </div>`;
         }).join('');
@@ -15505,7 +15508,7 @@ function buildTpl2(d, sc, itemsHTML, gstColHeader, rowNumHeader='', itemsHTML2='
               <span style="font-family:monospace;font-weight:700;color:#E65100">-${fmt_money(totalSettle2,d.sym)}</span>
             </div>`
           : '';
-        const paidLabel = isPaid2 ? `✅ Paid in Full (${pays2.length} instalments)` : `💚 Total Paid${pays2.length>1?' ('+pays2.length+' instalments)':''}`;
+        const paidLabel = isPaid2 ? (pays2.length>1 ? `✅ Paid in Full (${pays2.length} instalments)` : '✅ Paid in Full') : `💚 Total Paid${pays2.length>1?' ('+pays2.length+' instalments)':''}`;
         const paidRow2 = `<div style="padding:8px 22px;border-top:1px solid ${T.totbr}">
           ${settleRow2}
           <div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:2px solid #A5D6A7">
@@ -15520,7 +15523,13 @@ function buildTpl2(d, sc, itemsHTML, gstColHeader, rowNumHeader='', itemsHTML2='
               <span style="font-family:monospace">${fmt_money(remaining2,d.sym)}</span>
             </div>`
           : '';
-        return paidRow2 + remRow2;
+        const zeroRow2 = isPaid2
+          ? `<div style="margin:6px 14px 10px;display:flex;justify-content:space-between;font-size:12px;font-weight:800;padding:7px 10px;background:#E8F5E9;border-radius:7px;border:1.5px solid #81C784;color:#2E7D32">
+              <span>Balance Due</span>
+              <span style="font-family:monospace">${fmt_money(0,d.sym)}</span>
+            </div>`
+          : '';
+        return paidRow2 + remRow2 + zeroRow2;
       })()}
       <div style="flex:1"></div>
       <!-- Signature -->

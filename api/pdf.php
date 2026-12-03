@@ -86,6 +86,18 @@ function pdf_fmt_date($d) {
     $ts = strtotime($d);
     return $ts ? date('d M Y', $ts) : $d;
 }
+/** Effective discount percentage as a short label: 9.09, 10, 12.5 (never rounds 9.09 down to 9). */
+function pdf_pct_label(float $pct): string {
+    return rtrim(rtrim(number_format($pct, 2, '.', ''), '0'), '.');
+}
+
+/** Totals summary for Paid / Partial invoices: settlement discount, amount received, balance. Returns [lines, balance]. */
+function pdf_pay_lines(array $payments, float $grand): array {
+    $cash = 0.0; $settle = 0.0;
+    foreach ($payments as $p) { $cash += (float)$p['amount']; $settle += (float)($p['settlement_discount'] ?? 0); }
+    return ['cash' => $cash, 'settle' => $settle, 'balance' => max(0, $grand - $cash - $settle)];
+}
+
 function pdf_fmt_money($n, $sym = '₹') {
     return $sym . number_format((float)$n, 2, '.', ',');
 }
@@ -873,7 +885,7 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
       </td></tr>
       <?php if ($discountAmt > 0): ?>
       <tr><td></td><td>
-        <table width="100%"><tr class="flh-tot-row"><td><?php if ($discMode === 'item'): ?>Total Discount<?php else: ?>Discount<?= $discountPct > 0 ? ' (' . (int)$discountPct . '%)' : '' ?><?php endif; ?></td><td class="r" style="color:#b91c1c">− <?= pdf_fmt_money($discountAmt, $sym) ?></td></tr></table>
+        <table width="100%"><tr class="flh-tot-row"><td><?php if ($discMode === 'item'): ?>Total Discount<?php else: ?>Discount<?= $discountPct > 0 ? ' (' . pdf_pct_label($calcSubtotal > 0 ? $discountAmt / $calcSubtotal * 100 : $discountPct) . '%)' : '' ?><?php endif; ?></td><td class="r" style="color:#b91c1c">− <?= pdf_fmt_money($discountAmt, $sym) ?></td></tr></table>
       </td></tr>
       <?php endif; ?>
       <tr><td></td><td>
@@ -886,6 +898,22 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
         <div style="font-size:7.5px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:#888;font-family:'DejaVu Sans',Arial,sans-serif">Amount in Words</div>
         <div style="font-size:9px;font-style:italic;color:#444;margin-top:2px;font-family:'DejaVu Sans',Arial,sans-serif"><?= htmlspecialchars(pdf_num_to_words_inr($calcGrand)) ?></div>
       </td></tr>
+      <?php if ($payments && in_array($inv['status'], ['Paid', 'Partial'], true)):
+          $pl = pdf_pay_lines($payments, $calcGrand);
+          $balDue = ($inv['status'] === 'Paid') ? 0.0 : $pl['balance'];
+      ?>
+      <?php if ($pl['settle'] > 0.004): ?>
+      <tr><td></td><td>
+        <table width="100%"><tr class="flh-tot-row"><td style="color:#92400E">Less: Settlement discount</td><td class="r" style="color:#92400E">− <?= pdf_fmt_money($pl['settle'], $sym) ?></td></tr></table>
+      </td></tr>
+      <?php endif; ?>
+      <tr><td></td><td>
+        <table width="100%"><tr class="flh-tot-row"><td>Amount received</td><td class="r">− <?= pdf_fmt_money($pl['cash'], $sym) ?></td></tr></table>
+      </td></tr>
+      <tr><td></td><td style="padding-top:4px;border-top:0.5px solid #999">
+        <table width="100%"><tr class="flh-tot-row" style="font-weight:bold"><td style="font-weight:bold;color:<?= $balDue > 0.004 ? '#92400E' : '#166534' ?>">Balance due</td><td class="r" style="font-weight:bold;color:<?= $balDue > 0.004 ? '#92400E' : '#166534' ?>"><?= pdf_fmt_money($balDue, $sym) ?></td></tr></table>
+      </td></tr>
+      <?php endif; ?>
     </table>
 
     <!-- PAYMENT RECORD -->
@@ -900,7 +928,7 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
           <td><?= pdf_fmt_date($pmt['payment_date'] ?? '') ?></td>
           <td><?= htmlspecialchars($pmt['method'] ?? '—') ?></td>
           <td style="font-family:'DejaVu Sans Mono',monospace"><?= htmlspecialchars($pmt['transaction_id'] ?? '—') ?></td>
-          <td class="r" style="font-weight:bold;font-family:'DejaVu Sans Mono',monospace"><?= pdf_fmt_money((float)$pmt['amount'], $sym) ?></td>
+          <td class="r" style="font-weight:bold;font-family:'DejaVu Sans Mono',monospace"><?= pdf_fmt_money((float)$pmt['amount'], $sym) ?><?php if ((float)$pmt['settlement_discount'] > 0): ?><div style="font-size:8px;font-weight:normal;color:#6B7280;font-family:'DejaVu Sans',Arial,sans-serif">+ Settlement discount <?= pdf_fmt_money((float)$pmt['settlement_discount'], $sym) ?></div><?php endif; ?></td>
         </tr>
         <?php endforeach; ?>
         </tbody>
@@ -1195,7 +1223,7 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
           </tr>
           <?php if ($discountAmt > 0): ?>
           <tr class="tfoot-row">
-            <td class="tfoot-lbl" style="padding:4px 14px"><?php if ($discMode === 'item'): ?>Total Discount<?php else: ?>Discount<?= $discountPct > 0 ? ' (' . (int)$discountPct . '%)' : '' ?><?php endif; ?></td>
+            <td class="tfoot-lbl" style="padding:4px 14px"><?php if ($discMode === 'item'): ?>Total Discount<?php else: ?>Discount<?= $discountPct > 0 ? ' (' . pdf_pct_label($calcSubtotal > 0 ? $discountAmt / $calcSubtotal * 100 : $discountPct) . '%)' : '' ?><?php endif; ?></td>
             <td class="tfoot-val r disc-val" style="padding:4px 14px;text-align:right">- <?= pdf_fmt_money($discountAmt, $sym) ?></td>
           </tr>
           <tr class="tfoot-row">
@@ -1217,6 +1245,25 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
               <div style="font-size:9.5px;font-style:italic;color:#312E81;line-height:1.4"><?= htmlspecialchars(pdf_num_to_words_inr($calcGrand)) ?></div>
             </td>
           </tr>
+          <?php if ($payments && in_array($inv['status'], ['Paid', 'Partial'], true)):
+              $pl = pdf_pay_lines($payments, $calcGrand);
+              $balDue = ($inv['status'] === 'Paid') ? 0.0 : $pl['balance'];
+          ?>
+          <?php if ($pl['settle'] > 0.004): ?>
+          <tr class="tfoot-row">
+            <td class="tfoot-lbl" style="padding:8px 14px 3px;color:#B45309">Less: Settlement discount</td>
+            <td class="tfoot-val r" style="padding:8px 14px 3px;text-align:right;color:#B45309">- <?= pdf_fmt_money($pl['settle'], $sym) ?></td>
+          </tr>
+          <?php endif; ?>
+          <tr class="tfoot-row">
+            <td class="tfoot-lbl" style="padding:<?= $pl['settle'] > 0.004 ? '3px' : '8px' ?> 14px 3px;color:#166534">Amount received</td>
+            <td class="tfoot-val r" style="padding:<?= $pl['settle'] > 0.004 ? '3px' : '8px' ?> 14px 3px;text-align:right;color:#166534">- <?= pdf_fmt_money($pl['cash'], $sym) ?></td>
+          </tr>
+          <tr>
+            <td style="padding:6px 14px 10px;border-top:1px solid #C7D2FE;font-weight:bold;font-size:10px;color:<?= $balDue > 0.004 ? '#B45309' : '#166534' ?>">Balance due</td>
+            <td style="padding:6px 14px 10px;border-top:1px solid #C7D2FE;text-align:right;font-weight:bold;font-size:11px;color:<?= $balDue > 0.004 ? '#B45309' : '#166534' ?>"><?= pdf_fmt_money($balDue, $sym) ?></td>
+          </tr>
+          <?php endif; ?>
         </table>
         <?php endif; ?>
 
