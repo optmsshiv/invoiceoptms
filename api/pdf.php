@@ -98,6 +98,68 @@ function pdf_pay_lines(array $payments, float $grand): array {
     return ['cash' => $cash, 'settle' => $settle, 'balance' => max(0, $grand - $cash - $settle)];
 }
 
+/**
+ * Make an image reference safe for mPDF. mPDF shows a red cross when it cannot read the image
+ * (relative path, https link it cannot fetch, WebP/odd data URI...). So: resolve it ourselves
+ * (data URI, file under the project, or a downloaded URL), check it really is an image, convert
+ * WebP etc. to PNG with GD, and hand mPDF a clean data URI. Returns '' if it cannot be used.
+ */
+function pdf_image_src(string $src): string {
+    $src = trim($src);
+    if ($src === '') return '';
+    $bytes = '';
+    if (preg_match('#^data:image/[a-z0-9.+-]+;base64,(.*)$#is', $src, $m)) {
+        $bytes = base64_decode(str_replace(' ', '+', $m[1]), true) ?: '';
+    } else {
+        $root = realpath(__DIR__ . '/..') ?: '';
+        $path = parse_url($src, PHP_URL_PATH) ?: $src;
+        $isUrl = preg_match('#^https?://#i', $src);
+        // 1) file inside this project (relative path, or a URL of this same site)
+        $cand = [];
+        if ($root !== '') {
+            $rel = ltrim($path, '/');
+            $cand[] = $root . '/' . $rel;
+            $base = trim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/\\.');
+            if ($base !== '' && strpos($rel, $base . '/') === 0) $cand[] = $root . '/' . substr($rel, strlen($base) + 1);
+            if (!empty($_SERVER['DOCUMENT_ROOT'])) $cand[] = rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/' . $rel;
+        }
+        foreach ($cand as $f) {
+            $rf = realpath($f);
+            if ($rf && is_file($rf) && is_readable($rf) && filesize($rf) < 8 * 1024 * 1024) { $bytes = (string)file_get_contents($rf); break; }
+        }
+        // 2) any other https/http URL: download it
+        if ($bytes === '' && $isUrl && function_exists('curl_init')) {
+            $ch = curl_init($src);
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
+                CURLOPT_TIMEOUT => 8, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_USERAGENT => 'Mozilla/5.0 (invoice-pdf)']);
+            $r = curl_exec($ch);
+            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($r !== false && $code === 200 && strlen($r) < 8 * 1024 * 1024) $bytes = $r;
+        }
+    }
+    if ($bytes === '') return '';
+    $info = @getimagesizefromstring($bytes);
+    if ($info === false) {
+        // SVG is not detected by getimagesize; mPDF can draw it from a data URI
+        if (stripos(ltrim($bytes), '<svg') !== false || stripos(substr($bytes, 0, 300), '<svg') !== false) {
+            return 'data:image/svg+xml;base64,' . base64_encode($bytes);
+        }
+        return '';
+    }
+    $type = $info[2];
+    if (in_array($type, [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_GIF], true)) {
+        return 'data:' . $info['mime'] . ';base64,' . base64_encode($bytes);
+    }
+    // WebP / BMP etc. -> PNG through GD
+    if (function_exists('imagecreatefromstring') && ($im = @imagecreatefromstring($bytes))) {
+        imagealphablending($im, false); imagesavealpha($im, true);
+        ob_start(); imagepng($im); $png = ob_get_clean(); imagedestroy($im);
+        if ($png) return 'data:image/png;base64,' . base64_encode($png);
+    }
+    return '';
+}
+
 function pdf_fmt_money($n, $sym = '₹') {
     return $sym . number_format((float)$n, 2, '.', ',');
 }
@@ -299,6 +361,9 @@ function pdf_bw_value($val, $mode) {
     return $val;
 }
 function pdf_bw_html($html) {
+    // Printable version: the dark header block becomes plain white (saves ink) with a thin rule under it
+    $html = preg_replace('/(\.hdr-wrap\s*\{[^}]*?)background:\s*#1E293B;/i', '$1background: #FFFFFF; border-bottom: 1.5px solid #333333;', $html, 1);
+    $html = preg_replace('/(\.hdr-cell\s*\{[^}]*?)background:\s*#1E293B;/i', '$1background: #FFFFFF;', $html, 1);
     // CSS declarations (both <style> blocks and style="" attributes)
     $html = preg_replace_callback(
         '/(?<![\w-])(background-color|background|border(?:-(?:top|bottom|left|right))?(?:-color)?|outline|color)\s*:\s*([^;}"\']+)/i',
@@ -551,8 +616,12 @@ $companyPhone   = $settings['company_phone']   ?? '';
 $companyEmail   = $settings['company_email']   ?? '';
 $companyWebsite = $settings['company_website'] ?? '';
 $companyTagline = $settings['company_tagline'] ?? '';
-$companyLogo    = $inv['company_logo'] ?: ($settings['company_logo'] ?? '');
-$companySign    = $inv['signature']    ?: ($settings['company_sign'] ?? '');
+// Logo / signature: made mPDF-safe (a bad link used to print as a red cross in the header).
+// Try the invoice's own copy first, then the current Settings copy, else fall back to the monogram.
+$companyLogo = pdf_image_src((string)($inv['company_logo'] ?? ''));
+if ($companyLogo === '') $companyLogo = pdf_image_src((string)($settings['company_logo'] ?? ''));
+$companySign = pdf_image_src((string)($inv['signature'] ?? ''));
+if ($companySign === '') $companySign = pdf_image_src((string)($settings['company_sign'] ?? ''));
 $companyUpi     = $settings['company_upi'] ?? '';
 
 // Dynamic UPI QR — always reflects the current invoice amount, mirrors the
