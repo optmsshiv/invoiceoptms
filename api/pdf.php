@@ -161,18 +161,18 @@ function pdf_image_src(string $src): string {
 }
 
 /** "Bank: Axis Bank | A/C: 123 | IFSC: X | Name: Y" (or one item per line) -> tidy label/value lines. */
-function pdf_bank_html(string $text, string $labelColor = '#888', string $valColor = '#444', int $size = 10): string {
+function pdf_bank_html(string $text, string $labelColor = '#888', string $valColor = '#444', $size = 10, int $gap = 5): string {
     $parts = preg_split('/\r\n|\r|\n|\s\|\s|\|/', $text);
     $out = '';
     foreach ($parts as $ln) {
         $ln = trim($ln);
         if ($ln === '') continue;
         if (preg_match('/^([^:]{1,24}):\s*(.+)$/u', $ln, $m)) {
-            $out .= '<div style="font-size:' . $size . 'px;line-height:1.55;margin-bottom:2px;color:' . $valColor . '">'
+            $out .= '<div style="font-size:' . $size . 'px;line-height:1.5;margin-bottom:' . $gap . 'px;color:' . $valColor . '">'
                   . '<span style="color:' . $labelColor . '">' . htmlspecialchars(trim($m[1])) . ':</span> '
                   . '<b>' . htmlspecialchars(trim($m[2])) . '</b></div>';
         } else {
-            $out .= '<div style="font-size:' . $size . 'px;line-height:1.55;margin-bottom:2px;color:' . $valColor . '">' . htmlspecialchars($ln) . '</div>';
+            $out .= '<div style="font-size:' . $size . 'px;line-height:1.5;margin-bottom:' . $gap . 'px;color:' . $valColor . '">' . htmlspecialchars($ln) . '</div>';
         }
     }
     return $out;
@@ -392,10 +392,11 @@ function pdf_bw_html($html) {
     $html = preg_replace_callback('/bgcolor\s*=\s*(["\'])([^"\']*)\1/i', function ($m) {
         return 'bgcolor=' . $m[1] . pdf_bw_value($m[2], 'bg') . $m[1];
     }, $html);
-    // Header block: a very light grey panel (same idea as the Billed To box) with a thin rule —
-    // prints sharp and uses little ink. Done after the colour conversion so it is not washed to white.
-    $html = preg_replace('/(\.hdr-wrap\s*\{[^}]*?)background:\s*#[0-9a-f]{6}/i', '$1background:#EFEFEF; border-bottom:1.2px solid #8A8A8A', $html, 1);
-    $html = preg_replace('/(\.hdr-cell\s*\{[^}]*?)background:\s*#[0-9a-f]{6}/i', '$1background:#EFEFEF', $html, 1);
+    // Printable version: header block is plain white with a thin rule under it (saves ink).
+    // Done after the colour conversion so the light colour-PDF header does not turn into an off-white tint.
+    $html = preg_replace('/(\.hdr-wrap\s*\{[^}]*?)background:\s*#[0-9a-f]{6}/i', '$1background:#FFFFFF', $html, 1);
+    $html = preg_replace('/(\.hdr-wrap\s*\{[^}]*?)border-bottom:\s*[^;]+;/i', '$1border-bottom:1.5px solid #707070;', $html, 1);
+    $html = preg_replace('/(\.hdr-cell\s*\{[^}]*?)background:\s*#[0-9a-f]{6}/i', '$1background:#FFFFFF', $html, 1);
     return $html;
 }
 
@@ -701,21 +702,21 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
 
 /* Header — full Slate Dark panel (canonical design, matches in-app preview) */
 .hdr-accent { height: 5px; background: <?= $accentColor ?>; }
-.hdr-wrap { width: 100%; border-collapse: collapse; margin-bottom: 16px; background: #1E293B; }
-.hdr-cell { background: #1E293B; padding: 16px 22px; vertical-align: top; }
+.hdr-wrap { width: 100%; border-collapse: collapse; margin-bottom: 16px; background: #EEF2FF; border-bottom: 1px solid #C7D2FE; }
+.hdr-cell { background: #EEF2FF; padding: 16px 22px; vertical-align: top; }
 .hdr-logo-cell { width: 124px; text-align: center; vertical-align: middle; padding-right: 20px; }
 .hdr-logo-img { max-width: 112px; max-height: 120px; }
-.hdr-logo-mono { width: 60px; height: 60px; color: #fff; font-size: 22px; font-weight: bold; text-align: center; line-height: 60px; margin: 0 auto; }
-.hdr-co-name { font-size: 21px; font-weight: bold; color: #fff; margin-bottom: 2px; }
-.hdr-co-tagline { font-size: 10.5px; font-weight: bold; color: #818CF8; letter-spacing: .3px; margin-bottom: 11px; }
-.hdr-contact-line { font-size: 11.5px; font-weight: 600; color: #CBD5E1; line-height: 1.9; }
-.hdr-inv-num { font-size: 21px; font-weight: bold; color: #fff; font-family: 'DejaVu Sans Mono', monospace; text-align: right; }
+.hdr-logo-mono { width: 60px; height: 60px; color: #1E293B; font-size: 22px; font-weight: bold; text-align: center; line-height: 60px; margin: 0 auto; }
+.hdr-co-name { font-size: 21px; font-weight: bold; color: #1E293B; margin-bottom: 2px; }
+.hdr-co-tagline { font-size: 10.5px; font-weight: bold; color: #4F46E5; letter-spacing: .3px; margin-bottom: 11px; }
+.hdr-contact-line { font-size: 11.5px; font-weight: 600; color: #475569; line-height: 1.9; }
+.hdr-inv-num { font-size: 21px; font-weight: bold; color: #1E293B; font-family: 'DejaVu Sans Mono', monospace; text-align: right; }
 .hdr-badges { text-align: right; margin-bottom: 13px; }
 .hdr-pill { display: inline-block; padding: 5px 11px; border-radius: 6px; font-size: 9px; font-weight: bold; letter-spacing: .7px; margin-left: 7px; }
-.hdr-pill-outline { border: 1.3px solid rgba(255,255,255,.4); color: #E2E8F0; }
-.hdr-date-lbl { font-size: 8.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 1.2px; color: #94A3B8; text-align: right; margin-bottom: 2px; }
-.hdr-date-val { font-size: 13px; font-weight: bold; color: #fff; text-align: right; margin-bottom: 9px; }
-.hdr-date-val-due { color: #93C5FD; }
+.hdr-pill-outline { border: 1.3px solid #64748B; color: #334155; }
+.hdr-date-lbl { font-size: 8.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 1.2px; color: #64748B; text-align: right; margin-bottom: 2px; }
+.hdr-date-val { font-size: 13px; font-weight: bold; color: #1E293B; text-align: right; margin-bottom: 9px; }
+.hdr-date-val-due { color: #1D4ED8; }
 
 /* Cards
    NOTE: no `overflow:hidden` here on purpose — mPDF cannot paginate a block
@@ -1039,8 +1040,8 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
           <tr>
             <?php if (!empty($inv['bank_details'])): ?>
             <td style="vertical-align:top;padding:10px 12px;<?= $companyUpi ? 'width:60%;border-right:0.5px solid #ccc' : '' ?>">
-              <div style="font-size:8px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:#888;margin-bottom:5px;font-family:'DejaVu Sans',Arial,sans-serif">Bank Details</div>
-              <div style="font-family:'DejaVu Sans',Arial,sans-serif"><?= pdf_bank_html($inv['bank_details'], '#888', '#333', 9.5) ?></div>
+              <div style="font-size:8px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:#888;margin-bottom:9px;font-family:'DejaVu Sans',Arial,sans-serif">Bank Details</div>
+              <div style="font-family:'DejaVu Sans',Arial,sans-serif"><?= pdf_bank_html($inv['bank_details'], '#888', '#333', 9.5, 5) ?></div>
             </td>
             <?php endif; ?>
             <?php if ($companyUpi): ?>
@@ -1120,7 +1121,7 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
     </td>
     <td class="hdr-cell" style="text-align:right;white-space:nowrap">
       <table align="right" cellpadding="0" cellspacing="0" style="margin-bottom:10px"><tr>
-        <td style="border:1px solid #94A3B8;color:#E2E8F0;font-size:9px;font-weight:bold;letter-spacing:.7px;padding:5px 11px"><?= $isEstimate ? 'ESTIMATE' : 'TAX INVOICE' ?></td>
+        <td style="border:1px solid #64748B;color:#334155;font-size:9px;font-weight:bold;letter-spacing:.7px;padding:5px 11px"><?= $isEstimate ? 'ESTIMATE' : 'TAX INVOICE' ?></td>
         <td width="6"></td>
         <td style="background-color:<?= $stBg ?>;color:<?= $stFg ?>;font-size:9px;font-weight:bold;letter-spacing:.7px;padding:5px 11px"><?= $stLabel ?></td>
       </tr></table>
@@ -1130,7 +1131,7 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
       <div class="hdr-date-val"><?= pdf_fmt_date($inv['issue_date']) ?></div>
       <?php if ($inv['status'] === 'Paid'): ?>
       <div class="hdr-date-lbl">Paid On</div>
-      <div class="hdr-date-val" style="color:#4ADE80"><?= $lastPaymentDate ?: '—' ?></div>
+      <div class="hdr-date-val" style="color:#15803D"><?= $lastPaymentDate ?: '—' ?></div>
       <?php else: ?>
       <div class="hdr-date-lbl"><?= $isEstimate ? 'Valid Until' : 'Due Date' ?></div>
       <div class="hdr-date-val hdr-date-val-due"><?= pdf_fmt_date($inv['due_date']) ?></div>
@@ -1263,13 +1264,13 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
         <?php endif; ?>
 
         <?php if (!empty($inv['bank_details']) || $companyUpi): ?>
-        <table width="100%" cellpadding="10" cellspacing="0" bgcolor="#FFFBEB" style="background-color:#FFFBEB;border:1px solid #FDE68A;margin-top:<?= $items ? '12px' : '0' ?>"><tr><td>
+        <table width="100%" cellpadding="14" cellspacing="0" bgcolor="#FFFBEB" style="background-color:#FFFBEB;border:1px solid #FDE68A;margin-top:<?= $items ? '12px' : '0' ?>"><tr><td>
           <table width="100%" cellpadding="0" cellspacing="0">
             <tr>
               <?php if (!empty($inv['bank_details'])): ?>
               <td style="vertical-align:top;<?= $companyUpi ? 'width:60%;padding-right:14px' : '' ?>">
-                <div style="font-size:8px;font-weight:bold;text-transform:uppercase;letter-spacing:1.2px;color:#92400E;margin-bottom:5px">Bank Details</div>
-                <?= pdf_bank_html($inv['bank_details'], '#B45309', '#78350F', 10) ?>
+                <div style="font-size:8px;font-weight:bold;text-transform:uppercase;letter-spacing:1.2px;color:#92400E;margin-bottom:10px">Bank Details</div>
+                <?= pdf_bank_html($inv['bank_details'], '#B45309', '#78350F', 10, 6) ?>
               </td>
               <?php endif; ?>
               <?php if ($companyUpi): ?>
