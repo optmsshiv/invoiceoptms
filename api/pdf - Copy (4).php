@@ -86,6 +86,98 @@ function pdf_fmt_date($d) {
     $ts = strtotime($d);
     return $ts ? date('d M Y', $ts) : $d;
 }
+/** Effective discount percentage as a short label: 9.09, 10, 12.5 (never rounds 9.09 down to 9). */
+function pdf_pct_label(float $pct): string {
+    return rtrim(rtrim(number_format($pct, 2, '.', ''), '0'), '.');
+}
+
+/** Totals summary for Paid / Partial invoices: settlement discount, amount received, balance. Returns [lines, balance]. */
+function pdf_pay_lines(array $payments, float $grand): array {
+    $cash = 0.0; $settle = 0.0;
+    foreach ($payments as $p) { $cash += (float)$p['amount']; $settle += (float)($p['settlement_discount'] ?? 0); }
+    return ['cash' => $cash, 'settle' => $settle, 'balance' => max(0, $grand - $cash - $settle)];
+}
+
+/**
+ * Make an image reference safe for mPDF. mPDF shows a red cross when it cannot read the image
+ * (relative path, https link it cannot fetch, WebP/odd data URI...). So: resolve it ourselves
+ * (data URI, file under the project, or a downloaded URL), check it really is an image, convert
+ * WebP etc. to PNG with GD, and hand mPDF a clean data URI. Returns '' if it cannot be used.
+ */
+function pdf_image_src(string $src): string {
+    $src = trim($src);
+    if ($src === '') return '';
+    $bytes = '';
+    if (preg_match('#^data:image/[a-z0-9.+-]+;base64,(.*)$#is', $src, $m)) {
+        $bytes = base64_decode(str_replace(' ', '+', $m[1]), true) ?: '';
+    } else {
+        $root = realpath(__DIR__ . '/..') ?: '';
+        $path = parse_url($src, PHP_URL_PATH) ?: $src;
+        $isUrl = preg_match('#^https?://#i', $src);
+        // 1) file inside this project (relative path, or a URL of this same site)
+        $cand = [];
+        if ($root !== '') {
+            $rel = ltrim($path, '/');
+            $cand[] = $root . '/' . $rel;
+            $base = trim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/\\.');
+            if ($base !== '' && strpos($rel, $base . '/') === 0) $cand[] = $root . '/' . substr($rel, strlen($base) + 1);
+            if (!empty($_SERVER['DOCUMENT_ROOT'])) $cand[] = rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/' . $rel;
+        }
+        foreach ($cand as $f) {
+            $rf = realpath($f);
+            if ($rf && is_file($rf) && is_readable($rf) && filesize($rf) < 8 * 1024 * 1024) { $bytes = (string)file_get_contents($rf); break; }
+        }
+        // 2) any other https/http URL: download it
+        if ($bytes === '' && $isUrl && function_exists('curl_init')) {
+            $ch = curl_init($src);
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
+                CURLOPT_TIMEOUT => 8, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_USERAGENT => 'Mozilla/5.0 (invoice-pdf)']);
+            $r = curl_exec($ch);
+            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($r !== false && $code === 200 && strlen($r) < 8 * 1024 * 1024) $bytes = $r;
+        }
+    }
+    if ($bytes === '') return '';
+    $info = @getimagesizefromstring($bytes);
+    if ($info === false) {
+        // SVG is not detected by getimagesize; mPDF can draw it from a data URI
+        if (stripos(ltrim($bytes), '<svg') !== false || stripos(substr($bytes, 0, 300), '<svg') !== false) {
+            return 'data:image/svg+xml;base64,' . base64_encode($bytes);
+        }
+        return '';
+    }
+    $type = $info[2];
+    if (in_array($type, [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_GIF], true)) {
+        return 'data:' . $info['mime'] . ';base64,' . base64_encode($bytes);
+    }
+    // WebP / BMP etc. -> PNG through GD
+    if (function_exists('imagecreatefromstring') && ($im = @imagecreatefromstring($bytes))) {
+        imagealphablending($im, false); imagesavealpha($im, true);
+        ob_start(); imagepng($im); $png = ob_get_clean(); imagedestroy($im);
+        if ($png) return 'data:image/png;base64,' . base64_encode($png);
+    }
+    return '';
+}
+
+/** "Bank: Axis Bank | A/C: 123 | IFSC: X | Name: Y" (or one item per line) -> tidy label/value lines. */
+function pdf_bank_html(string $text, string $labelColor = '#888', string $valColor = '#444', $size = 10, int $gap = 5): string {
+    $parts = preg_split('/\r\n|\r|\n|\s\|\s|\|/', $text);
+    $out = '';
+    foreach ($parts as $ln) {
+        $ln = trim($ln);
+        if ($ln === '') continue;
+        if (preg_match('/^([^:]{1,24}):\s*(.+)$/u', $ln, $m)) {
+            $out .= '<div style="font-size:' . $size . 'px;line-height:1.5;margin-bottom:' . $gap . 'px;color:' . $valColor . '">'
+                  . '<span style="color:' . $labelColor . '">' . htmlspecialchars(trim($m[1])) . ':</span> '
+                  . '<b>' . htmlspecialchars(trim($m[2])) . '</b></div>';
+        } else {
+            $out .= '<div style="font-size:' . $size . 'px;line-height:1.5;margin-bottom:' . $gap . 'px;color:' . $valColor . '">' . htmlspecialchars($ln) . '</div>';
+        }
+    }
+    return $out;
+}
+
 function pdf_fmt_money($n, $sym = '₹') {
     return $sym . number_format((float)$n, 2, '.', ',');
 }
@@ -300,6 +392,11 @@ function pdf_bw_html($html) {
     $html = preg_replace_callback('/bgcolor\s*=\s*(["\'])([^"\']*)\1/i', function ($m) {
         return 'bgcolor=' . $m[1] . pdf_bw_value($m[2], 'bg') . $m[1];
     }, $html);
+    // Printable version: header block is plain white with a thin rule under it (saves ink).
+    // Done after the colour conversion so the light colour-PDF header does not turn into an off-white tint.
+    $html = preg_replace('/(\.hdr-wrap\s*\{[^}]*?)background:\s*#[0-9a-f]{6}/i', '$1background:#FFFFFF', $html, 1);
+    $html = preg_replace('/(\.hdr-wrap\s*\{[^}]*?)border-bottom:\s*[^;]+;/i', '$1border-bottom:1.5px solid #707070;', $html, 1);
+    $html = preg_replace('/(\.hdr-cell\s*\{[^}]*?)background:\s*#[0-9a-f]{6}/i', '$1background:#FFFFFF', $html, 1);
     return $html;
 }
 
@@ -539,8 +636,12 @@ $companyPhone   = $settings['company_phone']   ?? '';
 $companyEmail   = $settings['company_email']   ?? '';
 $companyWebsite = $settings['company_website'] ?? '';
 $companyTagline = $settings['company_tagline'] ?? '';
-$companyLogo    = $inv['company_logo'] ?: ($settings['company_logo'] ?? '');
-$companySign    = $inv['signature']    ?: ($settings['company_sign'] ?? '');
+// Logo / signature: made mPDF-safe (a bad link used to print as a red cross in the header).
+// Try the invoice's own copy first, then the current Settings copy, else fall back to the monogram.
+$companyLogo = pdf_image_src((string)($inv['company_logo'] ?? ''));
+if ($companyLogo === '') $companyLogo = pdf_image_src((string)($settings['company_logo'] ?? ''));
+$companySign = pdf_image_src((string)($inv['signature'] ?? ''));
+if ($companySign === '') $companySign = pdf_image_src((string)($settings['company_sign'] ?? ''));
 $companyUpi     = $settings['company_upi'] ?? '';
 
 // Dynamic UPI QR — always reflects the current invoice amount, mirrors the
@@ -601,21 +702,21 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
 
 /* Header — full Slate Dark panel (canonical design, matches in-app preview) */
 .hdr-accent { height: 5px; background: <?= $accentColor ?>; }
-.hdr-wrap { width: 100%; border-collapse: collapse; margin-bottom: 16px; background: #1E293B; }
-.hdr-cell { background: #1E293B; padding: 16px 22px; vertical-align: top; }
+.hdr-wrap { width: 100%; border-collapse: collapse; margin-bottom: 16px; background: #EEF2FF; border-bottom: 1px solid #C7D2FE; }
+.hdr-cell { background: #EEF2FF; padding: 16px 22px; vertical-align: top; }
 .hdr-logo-cell { width: 124px; text-align: center; vertical-align: middle; padding-right: 20px; }
 .hdr-logo-img { max-width: 112px; max-height: 120px; }
-.hdr-logo-mono { width: 60px; height: 60px; color: #fff; font-size: 22px; font-weight: bold; text-align: center; line-height: 60px; margin: 0 auto; }
-.hdr-co-name { font-size: 21px; font-weight: bold; color: #fff; margin-bottom: 2px; }
-.hdr-co-tagline { font-size: 10.5px; font-weight: bold; color: #818CF8; letter-spacing: .3px; margin-bottom: 11px; }
-.hdr-contact-line { font-size: 11.5px; font-weight: 600; color: #CBD5E1; line-height: 1.9; }
-.hdr-inv-num { font-size: 21px; font-weight: bold; color: #fff; font-family: 'DejaVu Sans Mono', monospace; text-align: right; }
+.hdr-logo-mono { width: 60px; height: 60px; color: #1E293B; font-size: 22px; font-weight: bold; text-align: center; line-height: 60px; margin: 0 auto; }
+.hdr-co-name { font-size: 21px; font-weight: bold; color: #1E293B; margin-bottom: 2px; }
+.hdr-co-tagline { font-size: 10.5px; font-weight: bold; color: #4F46E5; letter-spacing: .3px; margin-bottom: 11px; }
+.hdr-contact-line { font-size: 11.5px; font-weight: 600; color: #475569; line-height: 1.9; }
+.hdr-inv-num { font-size: 21px; font-weight: bold; color: #1E293B; font-family: 'DejaVu Sans Mono', monospace; text-align: right; }
 .hdr-badges { text-align: right; margin-bottom: 13px; }
 .hdr-pill { display: inline-block; padding: 5px 11px; border-radius: 6px; font-size: 9px; font-weight: bold; letter-spacing: .7px; margin-left: 7px; }
-.hdr-pill-outline { border: 1.3px solid rgba(255,255,255,.4); color: #E2E8F0; }
-.hdr-date-lbl { font-size: 8.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 1.2px; color: #94A3B8; text-align: right; margin-bottom: 2px; }
-.hdr-date-val { font-size: 13px; font-weight: bold; color: #fff; text-align: right; margin-bottom: 9px; }
-.hdr-date-val-due { color: #93C5FD; }
+.hdr-pill-outline { border: 1.3px solid #64748B; color: #334155; }
+.hdr-date-lbl { font-size: 8.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 1.2px; color: #64748B; text-align: right; margin-bottom: 2px; }
+.hdr-date-val { font-size: 13px; font-weight: bold; color: #1E293B; text-align: right; margin-bottom: 9px; }
+.hdr-date-val-due { color: #1D4ED8; }
 
 /* Cards
    NOTE: no `overflow:hidden` here on purpose — mPDF cannot paginate a block
@@ -624,7 +725,7 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
    many items) would get silently clipped at the bottom instead of flowing
    onto the next page. border-radius alone renders fine in mPDF without it. */
 .card { border: 1px solid #E5E7EB; border-radius: 8px; margin-bottom: 12px; }
-.card-head { padding: 9px 14px; background: #F8F9FA; border-bottom: 1px solid #E5E7EB; font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: .5px; color: #6B7280; border-radius: 7px 7px 0 0; }
+.card-head { padding: 10px 14px; line-height: 1.5; background: #F8F9FA; border-bottom: 1px solid #E5E7EB; font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: .5px; color: #6B7280; border-radius: 7px 7px 0 0; }
 .card-body { padding: 12px 14px; }
 
 /* Two-column info grid */
@@ -640,7 +741,7 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
 
 /* Line items table */
 .items-table { width: 100%; border-collapse: collapse; font-size: 11px; }
-.items-table th { padding: 8px 10px; background: #F8F9FA; border-bottom: 2px solid #E5E7EB; text-align: left; font-size: 9px; font-weight: bold; text-transform: uppercase; letter-spacing: .5px; color: #6B7280; }
+.items-table th { padding: 11px 10px 10px; line-height: 1.5; vertical-align: middle; white-space: nowrap; background: #F8F9FA; border-bottom: 2px solid #E5E7EB; text-align: left; font-size: 9px; font-weight: bold; text-transform: uppercase; letter-spacing: .5px; color: #6B7280; }
 .items-table th.r, .items-table td.r { text-align: right; }
 .items-table td { padding: 9px 10px; border-bottom: 1px solid #F3F4F6; vertical-align: top; }
 .items-table tr:last-child td { border-bottom: none; }
@@ -873,7 +974,7 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
       </td></tr>
       <?php if ($discountAmt > 0): ?>
       <tr><td></td><td>
-        <table width="100%"><tr class="flh-tot-row"><td><?php if ($discMode === 'item'): ?>Total Discount<?php else: ?>Discount<?= $discountPct > 0 ? ' (' . (int)$discountPct . '%)' : '' ?><?php endif; ?></td><td class="r" style="color:#b91c1c">− <?= pdf_fmt_money($discountAmt, $sym) ?></td></tr></table>
+        <table width="100%"><tr class="flh-tot-row"><td><?php if ($discMode === 'item'): ?>Total Discount<?php else: ?>Discount<?= $discountPct > 0 ? ' (' . pdf_pct_label($calcSubtotal > 0 ? $discountAmt / $calcSubtotal * 100 : $discountPct) . '%)' : '' ?><?php endif; ?></td><td class="r" style="color:#b91c1c">− <?= pdf_fmt_money($discountAmt, $sym) ?></td></tr></table>
       </td></tr>
       <?php endif; ?>
       <tr><td></td><td>
@@ -886,6 +987,22 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
         <div style="font-size:7.5px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:#888;font-family:'DejaVu Sans',Arial,sans-serif">Amount in Words</div>
         <div style="font-size:9px;font-style:italic;color:#444;margin-top:2px;font-family:'DejaVu Sans',Arial,sans-serif"><?= htmlspecialchars(pdf_num_to_words_inr($calcGrand)) ?></div>
       </td></tr>
+      <?php if ($payments && in_array($inv['status'], ['Paid', 'Partial'], true)):
+          $pl = pdf_pay_lines($payments, $calcGrand);
+          $balDue = ($inv['status'] === 'Paid') ? 0.0 : $pl['balance'];
+      ?>
+      <?php if ($pl['settle'] > 0.004): ?>
+      <tr><td></td><td>
+        <table width="100%"><tr class="flh-tot-row"><td style="color:#92400E">Less: Settlement discount</td><td class="r" style="color:#92400E">− <?= pdf_fmt_money($pl['settle'], $sym) ?></td></tr></table>
+      </td></tr>
+      <?php endif; ?>
+      <tr><td></td><td>
+        <table width="100%"><tr class="flh-tot-row"><td>Amount received</td><td class="r">− <?= pdf_fmt_money($pl['cash'], $sym) ?></td></tr></table>
+      </td></tr>
+      <tr><td></td><td style="padding-top:4px;border-top:0.5px solid #999">
+        <table width="100%"><tr class="flh-tot-row" style="font-weight:bold"><td style="font-weight:bold;color:<?= $balDue > 0.004 ? '#92400E' : '#166534' ?>">Balance due</td><td class="r" style="font-weight:bold;color:<?= $balDue > 0.004 ? '#92400E' : '#166534' ?>"><?= pdf_fmt_money($balDue, $sym) ?></td></tr></table>
+      </td></tr>
+      <?php endif; ?>
     </table>
 
     <!-- PAYMENT RECORD -->
@@ -900,7 +1017,7 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
           <td><?= pdf_fmt_date($pmt['payment_date'] ?? '') ?></td>
           <td><?= htmlspecialchars($pmt['method'] ?? '—') ?></td>
           <td style="font-family:'DejaVu Sans Mono',monospace"><?= htmlspecialchars($pmt['transaction_id'] ?? '—') ?></td>
-          <td class="r" style="font-weight:bold;font-family:'DejaVu Sans Mono',monospace"><?= pdf_fmt_money((float)$pmt['amount'], $sym) ?></td>
+          <td class="r" style="font-weight:bold;font-family:'DejaVu Sans Mono',monospace"><?= pdf_fmt_money((float)$pmt['amount'], $sym) ?><?php if ((float)$pmt['settlement_discount'] > 0): ?><div style="font-size:8px;font-weight:normal;color:#6B7280;font-family:'DejaVu Sans',Arial,sans-serif">+ Settlement discount <?= pdf_fmt_money((float)$pmt['settlement_discount'], $sym) ?></div><?php endif; ?></td>
         </tr>
         <?php endforeach; ?>
         </tbody>
@@ -922,17 +1039,17 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
         <table width="100%" cellpadding="0" cellspacing="0" style="border:0.5px solid #ccc;margin-bottom:12px">
           <tr>
             <?php if (!empty($inv['bank_details'])): ?>
-            <td style="vertical-align:top;padding:10px 12px;<?= $companyUpi ? 'width:58%;border-right:0.5px solid #ccc' : '' ?>">
-              <div style="font-size:8px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:#888;margin-bottom:5px;font-family:'DejaVu Sans',Arial,sans-serif">Bank Details</div>
-              <div style="font-size:9.5px;line-height:1.8;color:#444;font-family:'DejaVu Sans',Arial,sans-serif"><?= nl2br(htmlspecialchars($inv['bank_details'])) ?></div>
+            <td style="vertical-align:top;padding:10px 12px;<?= $companyUpi ? 'width:60%;border-right:0.5px solid #ccc' : '' ?>">
+              <div style="font-size:8px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:#888;margin-bottom:9px;font-family:'DejaVu Sans',Arial,sans-serif">Bank Details</div>
+              <div style="font-family:'DejaVu Sans',Arial,sans-serif"><?= pdf_bank_html($inv['bank_details'], '#888', '#333', 9.5, 5) ?></div>
             </td>
             <?php endif; ?>
             <?php if ($companyUpi): ?>
-            <td style="vertical-align:top;padding:10px 12px;text-align:center;<?= !empty($inv['bank_details']) ? 'width:42%' : '' ?>">
-              <div style="font-size:8px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:#888;margin-bottom:5px;font-family:'DejaVu Sans',Arial,sans-serif">UPI</div>
-              <?php if ($qrCode): ?><img src="<?= htmlspecialchars($qrCode) ?>" style="width:60px;height:60px;border:0.5px solid #ccc;display:block;margin:0 auto 4px" alt="UPI QR"><?php endif; ?>
-              <div style="font-size:9.5px;font-weight:bold;color:#1a1a1a;font-family:'DejaVu Sans Mono',monospace"><?= htmlspecialchars($companyUpi) ?></div>
-              <?php if ($qrCode): ?><div style="font-size:8px;color:#888;margin-top:2px;font-family:'DejaVu Sans',Arial,sans-serif">Scan to Pay</div><?php endif; ?>
+            <td style="vertical-align:top;padding:10px 12px;text-align:center;<?= !empty($inv['bank_details']) ? 'width:40%' : '' ?>">
+              <div style="font-size:8px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:#888;margin-bottom:6px;font-family:'DejaVu Sans',Arial,sans-serif">Pay via UPI</div>
+              <?php if ($qrCode): ?><img src="<?= htmlspecialchars($qrCode) ?>" style="width:84px;height:84px;border:0.5px solid #ccc;display:block;margin:0 auto 5px" alt="UPI QR"><?php endif; ?>
+              <?php if ($qrCode): ?><div style="font-size:8px;color:#888;margin-bottom:3px;font-family:'DejaVu Sans',Arial,sans-serif">Scan with any UPI app</div><?php endif; ?>
+              <div style="font-size:9px;font-weight:bold;color:#1a1a1a;font-family:'DejaVu Sans Mono',monospace"><?= htmlspecialchars($companyUpi) ?></div>
             </td>
             <?php endif; ?>
           </tr>
@@ -1004,7 +1121,7 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
     </td>
     <td class="hdr-cell" style="text-align:right;white-space:nowrap">
       <table align="right" cellpadding="0" cellspacing="0" style="margin-bottom:10px"><tr>
-        <td style="border:1px solid #94A3B8;color:#E2E8F0;font-size:9px;font-weight:bold;letter-spacing:.7px;padding:5px 11px"><?= $isEstimate ? 'ESTIMATE' : 'TAX INVOICE' ?></td>
+        <td style="border:1px solid #64748B;color:#334155;font-size:9px;font-weight:bold;letter-spacing:.7px;padding:5px 11px"><?= $isEstimate ? 'ESTIMATE' : 'TAX INVOICE' ?></td>
         <td width="6"></td>
         <td style="background-color:<?= $stBg ?>;color:<?= $stFg ?>;font-size:9px;font-weight:bold;letter-spacing:.7px;padding:5px 11px"><?= $stLabel ?></td>
       </tr></table>
@@ -1014,7 +1131,7 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
       <div class="hdr-date-val"><?= pdf_fmt_date($inv['issue_date']) ?></div>
       <?php if ($inv['status'] === 'Paid'): ?>
       <div class="hdr-date-lbl">Paid On</div>
-      <div class="hdr-date-val" style="color:#4ADE80"><?= $lastPaymentDate ?: '—' ?></div>
+      <div class="hdr-date-val" style="color:#15803D"><?= $lastPaymentDate ?: '—' ?></div>
       <?php else: ?>
       <div class="hdr-date-lbl"><?= $isEstimate ? 'Valid Until' : 'Due Date' ?></div>
       <div class="hdr-date-val hdr-date-val-due"><?= pdf_fmt_date($inv['due_date']) ?></div>
@@ -1126,7 +1243,7 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
         </td>
         <td style="text-align:right">
           <div class="pmt-amt"><?= pdf_fmt_money($pAmt, $sym) ?></div>
-          <?php if ($pDisc > 0): ?><div style="font-size:9px;color:#6B7280">Settlement: <?= pdf_fmt_money($pDisc, $sym) ?></div><?php endif; ?>
+          <?php if ($pDisc > 0): ?><div style="font-size:9px;color:#B45309;margin-top:2px">Less: Settlement discount &minus; <?= pdf_fmt_money($pDisc, $sym) ?></div><?php endif; ?>
         </td>
       </tr>
     </table>
@@ -1147,21 +1264,21 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
         <?php endif; ?>
 
         <?php if (!empty($inv['bank_details']) || $companyUpi): ?>
-        <table width="100%" cellpadding="10" cellspacing="0" bgcolor="#FFFBEB" style="background-color:#FFFBEB;border:1px solid #FDE68A;margin-top:<?= $items ? '12px' : '0' ?>"><tr><td>
+        <table width="100%" cellpadding="14" cellspacing="0" bgcolor="#FFFBEB" style="background-color:#FFFBEB;border:1px solid #FDE68A;margin-top:<?= $items ? '12px' : '0' ?>"><tr><td>
           <table width="100%" cellpadding="0" cellspacing="0">
             <tr>
               <?php if (!empty($inv['bank_details'])): ?>
-              <td style="vertical-align:top;<?= $companyUpi ? 'width:58%;padding-right:14px' : '' ?>">
-                <div style="font-size:8px;font-weight:bold;text-transform:uppercase;letter-spacing:1.2px;color:#92400E;margin-bottom:5px">Bank Details</div>
-                <div style="font-size:10px;line-height:1.7;color:#78350F"><?= nl2br(htmlspecialchars($inv['bank_details'])) ?></div>
+              <td style="vertical-align:top;<?= $companyUpi ? 'width:60%;padding-right:14px' : '' ?>">
+                <div style="font-size:8px;font-weight:bold;text-transform:uppercase;letter-spacing:1.2px;color:#92400E;margin-bottom:10px">Bank Details</div>
+                <?= pdf_bank_html($inv['bank_details'], '#B45309', '#78350F', 10, 6) ?>
               </td>
               <?php endif; ?>
               <?php if ($companyUpi): ?>
-              <td style="vertical-align:top;<?= !empty($inv['bank_details']) ? 'width:42%;border-left:1px solid #FDE68A;padding-left:14px' : '' ?>;text-align:center">
-                <div style="font-size:8px;font-weight:bold;text-transform:uppercase;letter-spacing:1.2px;color:#92400E;margin-bottom:5px">UPI</div>
-                <?php if ($qrCode): ?><img src="<?= htmlspecialchars($qrCode) ?>" style="width:64px;height:64px;border-radius:6px;border:1px solid #FDE68A;display:block;margin:0 auto 4px" alt="UPI QR"><?php endif; ?>
-                <div style="font-size:9.5px;font-weight:bold;color:#92400E"><?= htmlspecialchars($companyUpi) ?></div>
-                <?php if ($qrCode): ?><div style="font-size:8px;color:#92400E;margin-top:3px">Scan to Pay</div><?php endif; ?>
+              <td style="vertical-align:top;<?= !empty($inv['bank_details']) ? 'width:40%;border-left:1px solid #FDE68A;padding-left:14px' : '' ?>;text-align:center">
+                <div style="font-size:8px;font-weight:bold;text-transform:uppercase;letter-spacing:1.2px;color:#92400E;margin-bottom:6px">Pay via UPI</div>
+                <?php if ($qrCode): ?><img src="<?= htmlspecialchars($qrCode) ?>" style="width:84px;height:84px;border:1px solid #FDE68A;display:block;margin:0 auto 5px" alt="UPI QR"><?php endif; ?>
+                <?php if ($qrCode): ?><div style="font-size:8px;color:#92400E;margin-bottom:3px">Scan with any UPI app</div><?php endif; ?>
+                <div style="font-size:9px;font-weight:bold;color:#78350F;font-family:'DejaVu Sans Mono',monospace"><?= htmlspecialchars($companyUpi) ?></div>
               </td>
               <?php endif; ?>
             </tr>
@@ -1195,7 +1312,7 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
           </tr>
           <?php if ($discountAmt > 0): ?>
           <tr class="tfoot-row">
-            <td class="tfoot-lbl" style="padding:4px 14px"><?php if ($discMode === 'item'): ?>Total Discount<?php else: ?>Discount<?= $discountPct > 0 ? ' (' . (int)$discountPct . '%)' : '' ?><?php endif; ?></td>
+            <td class="tfoot-lbl" style="padding:4px 14px"><?php if ($discMode === 'item'): ?>Total Discount<?php else: ?>Discount<?= $discountPct > 0 ? ' (' . pdf_pct_label($calcSubtotal > 0 ? $discountAmt / $calcSubtotal * 100 : $discountPct) . '%)' : '' ?><?php endif; ?></td>
             <td class="tfoot-val r disc-val" style="padding:4px 14px;text-align:right">- <?= pdf_fmt_money($discountAmt, $sym) ?></td>
           </tr>
           <tr class="tfoot-row">
@@ -1217,6 +1334,25 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
               <div style="font-size:9.5px;font-style:italic;color:#312E81;line-height:1.4"><?= htmlspecialchars(pdf_num_to_words_inr($calcGrand)) ?></div>
             </td>
           </tr>
+          <?php if ($payments && in_array($inv['status'], ['Paid', 'Partial'], true)):
+              $pl = pdf_pay_lines($payments, $calcGrand);
+              $balDue = ($inv['status'] === 'Paid') ? 0.0 : $pl['balance'];
+          ?>
+          <?php if ($pl['settle'] > 0.004): ?>
+          <tr class="tfoot-row">
+            <td class="tfoot-lbl" style="padding:8px 14px 3px;color:#B45309">Less: Settlement discount</td>
+            <td class="tfoot-val r" style="padding:8px 14px 3px;text-align:right;color:#B45309">- <?= pdf_fmt_money($pl['settle'], $sym) ?></td>
+          </tr>
+          <?php endif; ?>
+          <tr class="tfoot-row">
+            <td class="tfoot-lbl" style="padding:<?= $pl['settle'] > 0.004 ? '3px' : '8px' ?> 14px 3px;color:#166534">Amount received</td>
+            <td class="tfoot-val r" style="padding:<?= $pl['settle'] > 0.004 ? '3px' : '8px' ?> 14px 3px;text-align:right;color:#166534">- <?= pdf_fmt_money($pl['cash'], $sym) ?></td>
+          </tr>
+          <tr>
+            <td style="padding:6px 14px 10px;border-top:1px solid #C7D2FE;font-weight:bold;font-size:10px;color:<?= $balDue > 0.004 ? '#B45309' : '#166534' ?>">Balance due</td>
+            <td style="padding:6px 14px 10px;border-top:1px solid #C7D2FE;text-align:right;font-weight:bold;font-size:11px;color:<?= $balDue > 0.004 ? '#B45309' : '#166534' ?>"><?= pdf_fmt_money($balDue, $sym) ?></td>
+          </tr>
+          <?php endif; ?>
         </table>
         <?php endif; ?>
 
