@@ -702,13 +702,13 @@ body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #1
 
 /* Header — full Slate Dark panel (canonical design, matches in-app preview) */
 .hdr-accent { height: 5px; background: <?= $accentColor ?>; }
-.hdr-wrap { width: 100%; border-collapse: collapse; margin-bottom: 16px; background: #EEF2FF; border-bottom: 1px solid #C7D2FE; }
-.hdr-cell { background: #EEF2FF; padding: 16px 22px; vertical-align: top; }
+.hdr-wrap { width: 100%; border-collapse: collapse; margin-bottom: 16px; background: #F1F5F9; border-bottom: 1px solid #CBD5E1; }
+.hdr-cell { background: #F1F5F9; padding: 16px 22px; vertical-align: top; }
 .hdr-logo-cell { width: 124px; text-align: center; vertical-align: middle; padding-right: 20px; }
 .hdr-logo-img { max-width: 112px; max-height: 120px; }
 .hdr-logo-mono { width: 60px; height: 60px; color: #1E293B; font-size: 22px; font-weight: bold; text-align: center; line-height: 60px; margin: 0 auto; }
 .hdr-co-name { font-size: 21px; font-weight: bold; color: #1E293B; margin-bottom: 2px; }
-.hdr-co-tagline { font-size: 10.5px; font-weight: bold; color: #4F46E5; letter-spacing: .3px; margin-bottom: 11px; }
+.hdr-co-tagline { font-size: 10.5px; font-weight: bold; color: #0F766E; letter-spacing: .3px; margin-bottom: 11px; }
 .hdr-contact-line { font-size: 11.5px; font-weight: 600; color: #475569; line-height: 1.9; }
 .hdr-inv-num { font-size: 21px; font-weight: bold; color: #1E293B; font-family: 'DejaVu Sans Mono', monospace; text-align: right; }
 .hdr-badges { text-align: right; margin-bottom: 13px; }

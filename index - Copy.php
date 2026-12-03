@@ -13214,6 +13214,9 @@ function openRowMenu(e, id) {
     ${canCancel ? `<div class="rm-item" onclick="rowMenuAction('cancel')" style="color:#E65100"><i class="fas fa-ban"></i> Cancel Invoice</div>` : ''}
     ${st === 'Partial' ? `<div class="rm-item" onclick="rowMenuAction('balance-reminder')" style="color:#D97706;font-weight:700"><i class="fas fa-bell"></i> Send Balance Reminder</div>` : ''}
     ${(isPaid || st === 'Partial' || isCancelled) ? `<div class="rm-item" onclick="rowMenuAction('credit-note')" style="color:#6A1B9A;font-weight:600"><i class="fas fa-file-circle-minus"></i> Issue Credit Note</div>` : ''}
+    ${(STATE.canRemPause && ['Pending','Partial','Overdue'].includes(st)) ? (typeof remInvoicePause === 'function' && remInvoicePause(id)
+        ? `<div class="rm-item" onclick="rowMenuAction('rem-resume')" style="color:#15803D;font-weight:600"><i class="fas fa-play"></i> Resume Reminders</div>`
+        : `<div class="rm-item" onclick="rowMenuAction('rem-pause')" style="color:#B45309;font-weight:600"><i class="fas fa-pause"></i> Pause Reminders</div>`) : ''}
     ${!isEstimate ? `<div class="rm-item" onclick="rowMenuAction('make-recurring')" style="color:var(--purple);font-weight:600"><i class="fas fa-sync-alt"></i> Make Recurring</div>` : ''}
     <div class="rm-item rm-danger" onclick="rowMenuAction('delete')"><i class="fas fa-trash"></i> Delete</div>`;
   // Smart positioning: flip upward if near screen bottom
@@ -13246,6 +13249,8 @@ function rowMenuAction(action) {
   if (action === 'paid')         { openPaidModal(id); return; }
   if (action === 'delete')       { openDeleteModal(id); return; }
   if (action === 'make-pending') { changeInvoiceStatus(id, 'Pending'); return; }
+  if (action === 'rem-pause')    { openRemPauseModal('invoice', id); return; }
+  if (action === 'rem-resume')   { remResume('invoice', id); return; }
   if (action === 'convert-estimate') { convertEstimateToInvoice(id); return; }
   if (action === 'credit-note')  { openCreditNoteModal(inv); return; }
   if (action === 'cancel')       { confirmCancelInvoice(id); return; }
@@ -15480,7 +15485,10 @@ function buildTpl2(d, sc, itemsHTML, gstColHeader, rowNumHeader='', itemsHTML2='
         // Partial: always show the breakdown. Paid: only show it when the invoice was
         // settled across multiple instalments — a single one-off full payment is already
         // covered by the "Paid On" date in the header, so no need to repeat it here.
-        if (!(isPartial2 || (isPaid2 && pays2.length > 1))) return '';
+        // A single full payment that carried a settlement discount must still show it, otherwise the
+        // invoice total and the amount paid look like they don't add up.
+        const hasSettle2 = pays2.some(p => parseFloat(p.settlement_discount||0) > 0.001);
+        if (!(isPartial2 || (isPaid2 && (pays2.length > 1 || hasSettle2)))) return '';
         const totalPaid2   = pays2.reduce((s,p) => s + parseFloat(p.amount||0), 0);
         const totalSettle2 = pays2.reduce((s,p) => s + parseFloat(p.settlement_discount||0), 0);
         const remaining2   = Math.max(0, (d.grand||0) - totalPaid2 - totalSettle2);
@@ -15490,7 +15498,7 @@ function buildTpl2(d, sc, itemsHTML, gstColHeader, rowNumHeader='', itemsHTML2='
           const meth = p.method||'';
           const pSettle2 = parseFloat(p.settlement_discount||0);
           return `<div style="display:flex;justify-content:space-between;font-size:11px;padding:4px 0;border-bottom:1px dashed ${T.totbr}">
-            <span style="color:#388E3C">${meth.startsWith('Split')?'⚡':'✓'} Instalment ${i+1}${dtF?' · '+dtF:''}${meth?' · '+meth.replace('Split: ','').substring(0,28):''}${pSettle2>0?' (incl. '+fmt_money(pSettle2,d.sym)+' disc)':''}</span>
+            <span style="color:#388E3C">${meth.startsWith('Split')?'⚡':'✓'} ${pays2.length>1?'Instalment '+(i+1):'Payment'}${dtF?' · '+dtF:''}${meth?' · '+meth.replace('Split: ','').substring(0,28):''}${pSettle2>0?' (incl. '+fmt_money(pSettle2,d.sym)+' disc)':''}</span>
             <span style="font-family:monospace;font-weight:600;color:#388E3C">-${fmt_money(parseFloat(p.amount||0),d.sym)}</span>
           </div>`;
         }).join('');
@@ -15500,7 +15508,7 @@ function buildTpl2(d, sc, itemsHTML, gstColHeader, rowNumHeader='', itemsHTML2='
               <span style="font-family:monospace;font-weight:700;color:#E65100">-${fmt_money(totalSettle2,d.sym)}</span>
             </div>`
           : '';
-        const paidLabel = isPaid2 ? `✅ Paid in Full (${pays2.length} instalments)` : `💚 Total Paid${pays2.length>1?' ('+pays2.length+' instalments)':''}`;
+        const paidLabel = isPaid2 ? (pays2.length>1 ? `✅ Paid in Full (${pays2.length} instalments)` : '✅ Paid in Full') : `💚 Total Paid${pays2.length>1?' ('+pays2.length+' instalments)':''}`;
         const paidRow2 = `<div style="padding:8px 22px;border-top:1px solid ${T.totbr}">
           ${settleRow2}
           <div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:2px solid #A5D6A7">
@@ -15515,7 +15523,13 @@ function buildTpl2(d, sc, itemsHTML, gstColHeader, rowNumHeader='', itemsHTML2='
               <span style="font-family:monospace">${fmt_money(remaining2,d.sym)}</span>
             </div>`
           : '';
-        return paidRow2 + remRow2;
+        const zeroRow2 = isPaid2
+          ? `<div style="margin:6px 14px 10px;display:flex;justify-content:space-between;font-size:12px;font-weight:800;padding:7px 10px;background:#E8F5E9;border-radius:7px;border:1.5px solid #81C784;color:#2E7D32">
+              <span>Balance Due</span>
+              <span style="font-family:monospace">${fmt_money(0,d.sym)}</span>
+            </div>`
+          : '';
+        return paidRow2 + remRow2 + zeroRow2;
       })()}
       <div style="flex:1"></div>
       <!-- Signature -->
@@ -18134,8 +18148,9 @@ function welcomeResetText() {
   document.getElementById('wel-subject').value = WEL.defaults.subject;
 }
 
-async function welcomeSettingsSave() {
-  if (!WEL) { toast('⚠️ Welcome settings not loaded yet — reload the page', 'warning'); return; }
+async function welcomeSettingsSave(silent) {
+  if (silent !== true) silent = false;
+  if (!WEL) { if (silent) return true; toast('⚠️ Welcome settings not loaded yet — reload the page', 'warning'); return; }
   const key  = WEL.business === 'product' ? 'product' : 'service';
   const body = document.getElementById('wel-body').value;
   const subj = document.getElementById('wel-subject').value.trim();
@@ -18153,10 +18168,13 @@ async function welcomeSettingsSave() {
   b.disabled = true;
   try {
     await api('api/welcome.php?action=settings', 'POST', payload);
-    toast('✅ Welcome message saved', 'success');
+    if (!silent) toast('✅ Welcome message saved', 'success');
     await welcomeSettingsLoad();
-  } catch (e) { toast('❌ ' + e.message, 'error'); }
+    b.disabled = false;
+    return true;
+  } catch (e) { toast('❌ Welcome message: ' + escHtml(e.message), 'error'); }
   b.disabled = false;
+  return false;
 }
 
 // Send the welcome to one client. Automatic after "Add Client"; manual from the client card.
@@ -29034,7 +29052,10 @@ window.saveWASettings = async function() {
   });
   try {
     await api('api/settings.php', 'POST', payload);
-    toast('✅ WhatsApp settings saved!', 'success');
+    // The Client Welcome card sits inside this page: save it with the same button
+    let welOk = true;
+    if (typeof WEL !== 'undefined' && WEL && WEL.can_edit && typeof welcomeSettingsSave === 'function') welOk = await welcomeSettingsSave(true);
+    if (welOk) toast('✅ WhatsApp settings saved!', 'success');
   } catch(e) { toast('❌ ' + e.message, 'error'); }
 };
 
@@ -32368,14 +32389,36 @@ async function sendWAForInvoice(inv) {
 // ── Manual send from WA page ──────────────────────────────────
 window.sendManualWA = async function() {
   const phone = (document.getElementById('wa-manual-phone')?.value || '').replace(/\D/g, '');
-  const msg   = document.getElementById('wa-manual-msg')?.value || '';
+  const msg   = (document.getElementById('wa-manual-msg')?.value || '').trim();
   if (!phone) { toast('⚠️ Enter phone number', 'warning'); return; }
   if (!msg)   { toast('⚠️ Enter message text', 'warning'); return; }
+  const full = phone.length === 10 ? '91' + phone : phone;
+  const openWeb = () => { window.open('https://wa.me/' + full + '?text=' + encodeURIComponent(msg), '_blank'); toast('📱 WhatsApp opened — press send there', 'info'); };
+  const wa = STATE.settings.wa || {};
+  // No Business API connected: keep the old behaviour (open WhatsApp with the text typed in)
+  if (!(wa.token && wa.pid)) { openWeb(); return; }
+  const sel = document.getElementById('wa-manual-client');
+  const client = (STATE.clients || []).find(x => String(x.id) === String(sel?.value)) || null;
+  const btn = document.querySelector('button[onclick="sendManualWA()"]');
+  if (btn) btn.disabled = true;
   try {
-    const result = await sendWA(phone, msg);
-    toast(result ? '✅ Message sent via API!' : '📱 WhatsApp opened', 'success');
-    if (result) { document.getElementById('wa-manual-msg').value = ''; }
-  } catch(e) { toast('❌ ' + e.message, 'error'); }
+    const res = await sendWABusinessMsg(full, msg, wa.token, wa.pid);   // plain text message
+    const wamid = res?.wamid || res?.messages?.[0]?.id || '';
+    logWAMessage({ inv: null, client, type: 'unknown', msg, status: 'sent_api', wamid });
+    toast('✅ Message sent', 'success');
+    document.getElementById('wa-manual-msg').value = '';
+    if (typeof waUpdateCounter === 'function') waUpdateCounter('wa-manual-msg', 'wa-manual-counter');
+  } catch (e) {
+    const m = String(e.message || '');
+    logWAMessage({ inv: null, client, type: 'unknown', msg, status: 'failed', error: m });
+    if (/24 hours|re-?engagement|session-only|outside the allowed window/i.test(m)) {
+      // WhatsApp only allows typed messages to clients who wrote to you in the last 24 hours
+      if (confirm('This client has not messaged you in the last 24 hours, so WhatsApp does not allow a typed message from the app.\n\nOpen WhatsApp with this text instead? (you press send there)')) openWeb();
+    } else {
+      toast('❌ ' + escHtml(m), 'error', 6000);
+    }
+  }
+  if (btn) btn.disabled = false;
 };
 
 // ── Auto-fill phone when client selected ─────────────────────
@@ -32541,14 +32584,6 @@ window.fillWaManualPhone = function() {
   }
 };
 
-window.sendManualWA = function() {
-  const phone = (document.getElementById('wa-manual-phone')?.value||'').replace(/\D/g,'');
-  const msg   = document.getElementById('wa-manual-msg')?.value || '';
-  if (!phone) { toast('⚠️ Enter phone number', 'warning'); return; }
-  if (!msg)   { toast('⚠️ Enter message', 'warning'); return; }
-  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
-  toast('📱 Opening WhatsApp...', 'success');
-};
 
 // Populate WA client dropdown when navigating to WA page
 

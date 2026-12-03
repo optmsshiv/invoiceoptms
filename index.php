@@ -41122,6 +41122,8 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
 <style id="optms-onboarding">
 /* ═══ Client Onboarding Statement ═══ */
 #modal-onboarding .modal-body { max-height: 70vh; overflow-y: auto; }
+.onb-tnote { margin: 6px 2px 2px; font-size: 11.5px; color: var(--muted, #6b7686); font-style: italic; }
+.onb-tnote i { margin-right: 4px; font-style: normal; }
 .onb-hero { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 18px; border-radius: 14px; margin-bottom: 14px;
   background: linear-gradient(135deg, #E0F2F1 0%, #F4FBFA 100%); border: 1px solid #B2DFDB; }
 .onb-av { width: 48px; height: 48px; flex: none; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 17px; }
@@ -41366,7 +41368,7 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
     const trs = d.rows.map(x => `<tr class="${x.billed || x.paid ? '' : 'onb-quiet'}"><td>${esc(x.label)}</td><td class="r">${x.inv || '—'}</td><td class="r">${x.billed ? money(x.billed) : '—'}</td>` +
       `<td class="r${x.paid ? ' onb-paid' : ''}">${x.paid ? money(x.paid) : '—'}</td>${showDisc ? `<td class="r">${x.disc ? money(x.disc) : '—'}</td>` : ''}<td class="r">${money(x.closing)}</td></tr>`).join('');
     const foot = `<tr class="onb-total"><td>Total</td><td class="r">${d.totals.inv}</td><td class="r">${money(d.totals.billed)}</td><td class="r">${money(d.totals.paid)}</td>${showDisc ? `<td class="r">${money(d.totals.disc)}</td>` : ''}<td class="r">${money(d.totals.closing)}</td></tr>`;
-    const table = `<div class="onb-scroll"><table class="data-table onb-table"><thead>${head}</thead><tbody>${openRow}${trs}</tbody><tfoot>${foot}</tfoot></table></div>`;
+    const table = `<div class="onb-scroll"><table class="data-table onb-table"><thead>${head}</thead><tbody>${openRow}${trs}</tbody><tfoot>${foot}</tfoot></table></div><div class="onb-tnote"><i class="fas fa-circle-info"></i> Each payment appears in the month it was received, not in the month of its invoice.</div>`;
 
     const pRows = d.payments.map(p => `<tr><td>${dispDate(p.date)}</td><td>${esc(p.inv || '—')}</td><td>${esc(p.method || '—')}</td><td>${esc(p.txn || '—')}</td><td class="r">${money(p.amount)}${p.disc ? `<div class="onb-ts">+ ${money(p.disc)} discount</div>` : ''}</td></tr>`).join('');
     const details = `<details class="onb-details"><summary>Payment details (${d.payments.length})</summary>` + (d.payments.length ?
@@ -41446,6 +41448,7 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
         <div class="box"><div class="lbl">Avg paid / month</div><div class="v">${money(d.avgPaid)}</div></div><div class="box"><div class="lbl">Balance due</div><div class="v" style="color:${d.totals.closing > 0.004 ? '#C62828' : '#2E7D32'}">${money(Math.max(0, d.totals.closing))}</div></div></div>
       <h2>Month-wise statement</h2><table><thead><tr><th>Month</th><th class="r">Invoices</th><th class="r">Billed</th><th class="r">Paid</th>${showDisc ? '<th class="r">Discount</th>' : ''}<th class="r">Balance</th></tr></thead><tbody>${d.opening !== 0 ? `<tr><td colspan="${showDisc ? 5 : 4}"><i>Opening balance</i></td><td class="r">${money(d.opening)}</td></tr>` : ''}${tr}</tbody>
         <tfoot><tr><td>Total</td><td class="r">${d.totals.inv}</td><td class="r">${money(d.totals.billed)}</td><td class="r">${money(d.totals.paid)}</td>${showDisc ? `<td class="r">${money(d.totals.disc)}</td>` : ''}<td class="r">${money(d.totals.closing)}</td></tr></tfoot></table>
+      <div style="margin-top:6px;color:#6b7686;font-size:10px;font-style:italic">Each payment appears in the month it was received, not in the month of its invoice.</div>
       ${d.payments.length ? `<h2>Payments received</h2><table><thead><tr><th>Date</th><th>Invoice</th><th>Method</th><th>Reference</th><th class="r">Amount</th></tr></thead><tbody>${pr}</tbody></table>` : ''}
       <div class="foot">Billed = invoices issued in the month (drafts and cancelled invoices are not counted). Paid = payments received in the month. Balance = billed − paid − settlement discount, carried forward. This is a computer-generated statement.</div></body></html>`;
   }
