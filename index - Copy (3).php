@@ -15485,7 +15485,10 @@ function buildTpl2(d, sc, itemsHTML, gstColHeader, rowNumHeader='', itemsHTML2='
         // Partial: always show the breakdown. Paid: only show it when the invoice was
         // settled across multiple instalments — a single one-off full payment is already
         // covered by the "Paid On" date in the header, so no need to repeat it here.
-        if (!(isPartial2 || (isPaid2 && pays2.length > 1))) return '';
+        // A single full payment that carried a settlement discount must still show it, otherwise the
+        // invoice total and the amount paid look like they don't add up.
+        const hasSettle2 = pays2.some(p => parseFloat(p.settlement_discount||0) > 0.001);
+        if (!(isPartial2 || (isPaid2 && (pays2.length > 1 || hasSettle2)))) return '';
         const totalPaid2   = pays2.reduce((s,p) => s + parseFloat(p.amount||0), 0);
         const totalSettle2 = pays2.reduce((s,p) => s + parseFloat(p.settlement_discount||0), 0);
         const remaining2   = Math.max(0, (d.grand||0) - totalPaid2 - totalSettle2);
@@ -15495,7 +15498,7 @@ function buildTpl2(d, sc, itemsHTML, gstColHeader, rowNumHeader='', itemsHTML2='
           const meth = p.method||'';
           const pSettle2 = parseFloat(p.settlement_discount||0);
           return `<div style="display:flex;justify-content:space-between;font-size:11px;padding:4px 0;border-bottom:1px dashed ${T.totbr}">
-            <span style="color:#388E3C">${meth.startsWith('Split')?'⚡':'✓'} Instalment ${i+1}${dtF?' · '+dtF:''}${meth?' · '+meth.replace('Split: ','').substring(0,28):''}${pSettle2>0?' (incl. '+fmt_money(pSettle2,d.sym)+' disc)':''}</span>
+            <span style="color:#388E3C">${meth.startsWith('Split')?'⚡':'✓'} ${pays2.length>1?'Instalment '+(i+1):'Payment'}${dtF?' · '+dtF:''}${meth?' · '+meth.replace('Split: ','').substring(0,28):''}${pSettle2>0?' (incl. '+fmt_money(pSettle2,d.sym)+' disc)':''}</span>
             <span style="font-family:monospace;font-weight:600;color:#388E3C">-${fmt_money(parseFloat(p.amount||0),d.sym)}</span>
           </div>`;
         }).join('');
@@ -15505,7 +15508,7 @@ function buildTpl2(d, sc, itemsHTML, gstColHeader, rowNumHeader='', itemsHTML2='
               <span style="font-family:monospace;font-weight:700;color:#E65100">-${fmt_money(totalSettle2,d.sym)}</span>
             </div>`
           : '';
-        const paidLabel = isPaid2 ? `✅ Paid in Full (${pays2.length} instalments)` : `💚 Total Paid${pays2.length>1?' ('+pays2.length+' instalments)':''}`;
+        const paidLabel = isPaid2 ? (pays2.length>1 ? `✅ Paid in Full (${pays2.length} instalments)` : '✅ Paid in Full') : `💚 Total Paid${pays2.length>1?' ('+pays2.length+' instalments)':''}`;
         const paidRow2 = `<div style="padding:8px 22px;border-top:1px solid ${T.totbr}">
           ${settleRow2}
           <div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:2px solid #A5D6A7">
@@ -15520,7 +15523,13 @@ function buildTpl2(d, sc, itemsHTML, gstColHeader, rowNumHeader='', itemsHTML2='
               <span style="font-family:monospace">${fmt_money(remaining2,d.sym)}</span>
             </div>`
           : '';
-        return paidRow2 + remRow2;
+        const zeroRow2 = isPaid2
+          ? `<div style="margin:6px 14px 10px;display:flex;justify-content:space-between;font-size:12px;font-weight:800;padding:7px 10px;background:#E8F5E9;border-radius:7px;border:1.5px solid #81C784;color:#2E7D32">
+              <span>Balance Due</span>
+              <span style="font-family:monospace">${fmt_money(0,d.sym)}</span>
+            </div>`
+          : '';
+        return paidRow2 + remRow2 + zeroRow2;
       })()}
       <div style="flex:1"></div>
       <!-- Signature -->
@@ -41113,6 +41122,8 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
 <style id="optms-onboarding">
 /* ═══ Client Onboarding Statement ═══ */
 #modal-onboarding .modal-body { max-height: 70vh; overflow-y: auto; }
+.onb-tnote { margin: 6px 2px 2px; font-size: 11.5px; color: var(--muted, #6b7686); font-style: italic; }
+.onb-tnote i { margin-right: 4px; font-style: normal; }
 .onb-hero { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 18px; border-radius: 14px; margin-bottom: 14px;
   background: linear-gradient(135deg, #E0F2F1 0%, #F4FBFA 100%); border: 1px solid #B2DFDB; }
 .onb-av { width: 48px; height: 48px; flex: none; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 17px; }
@@ -41314,7 +41325,7 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
       '<div class="modal-footer" id="onb-foot">' +
         '<button class="btn btn-primary" type="button" onclick="optmsOnboarding.print()"><i class="fas fa-print"></i> Print / Save PDF</button>' +
         '<button class="btn btn-outline" type="button" onclick="optmsOnboarding.csv()"><i class="fas fa-file-csv"></i> Download CSV</button>' +
-        '<button class="btn btn-outline" type="button" id="onb-wa" onclick="optmsOnboarding.whatsapp()" style="color:#25D366;border-color:#25D366"><i class="fab fa-whatsapp"></i> WhatsApp</button>' +
+        '<button class="btn btn-outline" type="button" id="onb-wa" onclick="optmsOnboarding.whatsapp()" style="color:#25D366;border-color:#25D366"><i class="fab fa-whatsapp"></i> Share link</button>' +
         '<button class="btn btn-outline" type="button" onclick="closeModal(\'modal-onboarding\')">Close</button></div></div>';
     document.body.appendChild(el);
   }
@@ -41357,7 +41368,7 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
     const trs = d.rows.map(x => `<tr class="${x.billed || x.paid ? '' : 'onb-quiet'}"><td>${esc(x.label)}</td><td class="r">${x.inv || '—'}</td><td class="r">${x.billed ? money(x.billed) : '—'}</td>` +
       `<td class="r${x.paid ? ' onb-paid' : ''}">${x.paid ? money(x.paid) : '—'}</td>${showDisc ? `<td class="r">${x.disc ? money(x.disc) : '—'}</td>` : ''}<td class="r">${money(x.closing)}</td></tr>`).join('');
     const foot = `<tr class="onb-total"><td>Total</td><td class="r">${d.totals.inv}</td><td class="r">${money(d.totals.billed)}</td><td class="r">${money(d.totals.paid)}</td>${showDisc ? `<td class="r">${money(d.totals.disc)}</td>` : ''}<td class="r">${money(d.totals.closing)}</td></tr>`;
-    const table = `<div class="onb-scroll"><table class="data-table onb-table"><thead>${head}</thead><tbody>${openRow}${trs}</tbody><tfoot>${foot}</tfoot></table></div>`;
+    const table = `<div class="onb-scroll"><table class="data-table onb-table"><thead>${head}</thead><tbody>${openRow}${trs}</tbody><tfoot>${foot}</tfoot></table></div><div class="onb-tnote"><i class="fas fa-circle-info"></i> Each payment appears in the month it was received, not in the month of its invoice.</div>`;
 
     const pRows = d.payments.map(p => `<tr><td>${dispDate(p.date)}</td><td>${esc(p.inv || '—')}</td><td>${esc(p.method || '—')}</td><td>${esc(p.txn || '—')}</td><td class="r">${money(p.amount)}${p.disc ? `<div class="onb-ts">+ ${money(p.disc)} discount</div>` : ''}</td></tr>`).join('');
     const details = `<details class="onb-details"><summary>Payment details (${d.payments.length})</summary>` + (d.payments.length ?
@@ -41369,7 +41380,6 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
     const foot2 = '<div class="onb-note">Billed = invoices issued in the month (drafts and cancelled invoices are not counted). Paid = payments received in the month. Balance = billed − paid − settlement discount, carried forward month to month.' +
       (notes.length ? '<br><b>Note:</b> ' + notes.join(' ') : '') + '</div>';
     body.innerHTML = hero + bar + tiles + lastPay + table + details + foot2;
-    $('onb-wa').disabled = !String(c.wa || '').replace(/\D/g, '');
   }
 
   /* ───────── actions ───────── */
@@ -41396,17 +41406,100 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
     if (typeof _downloadCSV === 'function') _downloadCSV(rows, `Onboarding-Statement-${slug(d.client.name)}-${d.today}.csv`);
   }
 
-  function whatsapp() {
+  /* ───────── share a private link (WhatsApp / copy) ───────── */
+  function ensureLinkModal() {
+    if ($('modal-onb-link')) return;
+    const el = document.createElement('div'); el.className = 'modal-overlay'; el.id = 'modal-onb-link';
+    el.innerHTML = '<div class="modal" style="max-width:440px">' +
+      '<div class="modal-header"><span><i class="fas fa-link" style="color:var(--teal);margin-right:8px"></i>Share statement link</span>' +
+        '<button class="modal-close" type="button" aria-label="Close" onclick="closeModal(\'modal-onb-link\')"><i class="fas fa-times"></i></button></div>' +
+      '<div class="modal-body" style="padding:18px 22px">' +
+        '<div id="onbl-who" style="font-weight:700;margin-bottom:4px"></div>' +
+        '<div style="color:var(--muted);font-size:12.5px;margin-bottom:14px">The client gets a private page with their live statement. No login needed.</div>' +
+        '<div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:6px">Link valid for</div>' +
+        '<label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer"><input type="radio" name="onbl-v" id="onbl-v5" value="5" checked onchange="optmsOnboarding._linkHint()"> 5 days <span style="color:var(--muted);font-size:12px">(default)</span></label>' +
+        '<label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="radio" name="onbl-v" id="onbl-vc" value="c" onchange="optmsOnboarding._linkHint()"> Until a date ' +
+          '<input type="date" id="onbl-date" onfocus="document.getElementById(\'onbl-vc\').checked=true;optmsOnboarding._linkHint()" onchange="document.getElementById(\'onbl-vc\').checked=true;optmsOnboarding._linkHint()" style="padding:5px 8px;border:1px solid var(--border);border-radius:8px"></label>' +
+        '<div id="onbl-hint" style="margin-top:10px;font-size:12.5px;color:var(--muted)"></div>' +
+        '<div id="onbl-result" style="margin-top:12px;display:none"></div>' +
+      '</div>' +
+      '<div class="modal-footer">' +
+        '<button class="btn btn-primary" type="button" id="onbl-send" onclick="optmsOnboarding._linkSend()" style="background:#25D366;border-color:#25D366"><i class="fab fa-whatsapp"></i> Send on WhatsApp</button>' +
+        '<button class="btn btn-outline" type="button" id="onbl-copy" onclick="optmsOnboarding._linkCopy()"><i class="fas fa-copy"></i> Copy link</button>' +
+        '<button class="btn btn-outline" type="button" onclick="closeModal(\'modal-onb-link\')">Cancel</button></div></div>';
+    document.body.appendChild(el);
+  }
+  const addDaysYmd = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymdLocal(d); };
+  function linkValidity() {                            // {days:5} or {expires_date}; null + toast when the custom date is not usable
+    if (($('onbl-vc') || {}).checked) {
+      const v = ($('onbl-date') || {}).value;
+      if (!v) { toast('⚠️ Pick the last day the link should work', 'warning'); return null; }
+      if (v < ymdLocal(new Date())) { toast('⚠️ The date must be today or later', 'warning'); return null; }
+      if (v > addDaysYmd(365)) { toast('⚠️ A link can be valid for at most 365 days', 'warning'); return null; }
+      return { expires_date: v };
+    }
+    return { days: 5 };
+  }
+  function linkHint() {
+    const el = $('onbl-hint'); if (!el) return;
+    const v = ($('onbl-vc') || {}).checked ? ($('onbl-date') || {}).value : addDaysYmd(4);
+    el.textContent = v ? 'The link will work until the end of ' + dispDate(v) + '.' : 'Choose the last day the link should work.';
+  }
+  function linkBusy(on) { ['onbl-send', 'onbl-copy'].forEach(id => { const b = $(id); if (b) b.disabled = on; }); }
+  async function makeLink() {
+    const d = S.data; if (!d || !d.since) return null;
+    const v = linkValidity(); if (!v) return null;
+    linkBusy(true);
+    try {
+      const r = await api('api/statement.php?action=create', 'POST', Object.assign({ client_id: d.client.id }, v));
+      if (!r || !r.url) throw new Error((r && r.error) || 'Could not create the link');
+      return r;
+    } catch (e) { toast('❌ ' + escHtml(e.message || 'Could not create the link'), 'error', 6000); return null; }
+    finally { linkBusy(false); }
+  }
+  function openLinkDialog() {
+    const d = S.data; if (!d || !d.since) return;
+    ensureLinkModal();
+    $('onbl-who').textContent = d.client.name;
+    $('onbl-v5').checked = true; $('onbl-date').value = ''; $('onbl-date').min = ymdLocal(new Date()); $('onbl-date').max = addDaysYmd(365);
+    $('onbl-result').style.display = 'none'; $('onbl-result').innerHTML = '';
+    linkHint(); openModal('modal-onb-link');
+  }
+  async function linkCopy() {
+    const r = await makeLink(); if (!r) return;
+    let ok = false;
+    try { await navigator.clipboard.writeText(r.url); ok = true; } catch (e) { /* fall through */ }
+    if (!ok) { try { const t = document.createElement('textarea'); t.value = r.url; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch (e) { ok = false; } }
+    if (ok) toast('✅ Link copied — valid until ' + escHtml(r.expires_label), 'success');
+    else { const res = $('onbl-result'); res.style.display = 'block'; res.innerHTML = '<div style="font-size:12px;color:var(--muted);margin-bottom:4px">Copy this link:</div><input readonly onclick="this.select()" value="' + esc(r.url) + '" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:8px">'; }
+  }
+  async function linkSend() {
     const d = S.data; if (!d || !d.since) return;
     const wa = String(d.client.wa || '').replace(/\D/g, '');
-    if (!wa) { if (typeof toast === 'function') toast('⚠️ No WhatsApp number for this client', 'warning'); return; }
-    const last = d.rows.slice(-12), lines = last.map(r => `${r.label}: ${money(r.paid)}`);
-    const msg = `*Onboarding Statement — ${d.client.name}*\n${company()}\n\n` +
-      `Onboarded: ${dispDate(d.since.date)} (${tenureText(d.tenure)} with us)\nPeriod: ${dispDate(d.range.from)} – ${dispDate(d.range.to)}\n\n` +
-      `Total billed: ${money(d.totals.billed)}\nTotal paid: ${money(d.totals.paid)}\n` + (d.totals.closing > 0.004 ? `Balance due: ${money(d.totals.closing)}\n` : 'Balance: settled ✅\n') +
-      `\n*Paid per month${d.rows.length > 12 ? ' (last 12 months)' : ''}*\n${lines.join('\n')}\n\nThank you for being with us 🙏`;
-    window.open('https://wa.me/' + (wa.length === 10 ? '91' + wa : wa) + '?text=' + encodeURIComponent(msg), '_blank');
+    if (!wa) { toast('⚠️ No WhatsApp number for this client — use "Copy link" instead', 'warning'); return; }
+    const full = wa.length === 10 ? '91' + wa : wa;
+    const r = await makeLink(); if (!r) return;
+    const msg = `Hi ${d.client.name},\n\nHere is your account statement with ${company()}:\n${r.url}\n\nThis link is valid until ${r.expires_label}.\nThank you for being with us 🙏`;
+    const openWeb = () => { window.open('https://wa.me/' + full + '?text=' + encodeURIComponent(msg), '_blank'); toast('📱 WhatsApp opened — press send there', 'info'); closeModal('modal-onb-link'); };
+    const cfg = (STATE.settings && STATE.settings.wa) || {};
+    if (!(cfg.token && cfg.pid)) { openWeb(); return; }          // no Business API connected: open WhatsApp with the text typed in
+    linkBusy(true);
+    try {
+      const res = await sendWABusinessMsg(full, msg, cfg.token, cfg.pid);
+      const wamid = (res && (res.wamid || (res.messages && res.messages[0] && res.messages[0].id))) || '';
+      if (typeof logWAMessage === 'function') logWAMessage({ inv: null, client: d.client, type: 'unknown', msg, status: 'sent_api', wamid });
+      toast('✅ Statement link sent on WhatsApp', 'success'); closeModal('modal-onb-link');
+    } catch (e) {
+      const m = String(e.message || '');
+      if (typeof logWAMessage === 'function') logWAMessage({ inv: null, client: d.client, type: 'unknown', msg, status: 'failed', error: m });
+      if (/24 hours|re-?engagement|session-only|outside the allowed window/i.test(m)) {
+        // WhatsApp only allows a typed message to a client who wrote to you in the last 24 hours
+        if (confirm('This client has not messaged you in the last 24 hours, so WhatsApp does not allow this message to be sent from the app.\n\nOpen WhatsApp with the message ready instead? (you press send there)')) openWeb();
+      } else toast('❌ ' + escHtml(m), 'error', 6000);
+    }
+    linkBusy(false);
   }
+  function whatsapp() { openLinkDialog(); }
 
   function docHtml(d) {
     const st = STATE.settings || {}, c = d.client;
@@ -41437,6 +41530,7 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
         <div class="box"><div class="lbl">Avg paid / month</div><div class="v">${money(d.avgPaid)}</div></div><div class="box"><div class="lbl">Balance due</div><div class="v" style="color:${d.totals.closing > 0.004 ? '#C62828' : '#2E7D32'}">${money(Math.max(0, d.totals.closing))}</div></div></div>
       <h2>Month-wise statement</h2><table><thead><tr><th>Month</th><th class="r">Invoices</th><th class="r">Billed</th><th class="r">Paid</th>${showDisc ? '<th class="r">Discount</th>' : ''}<th class="r">Balance</th></tr></thead><tbody>${d.opening !== 0 ? `<tr><td colspan="${showDisc ? 5 : 4}"><i>Opening balance</i></td><td class="r">${money(d.opening)}</td></tr>` : ''}${tr}</tbody>
         <tfoot><tr><td>Total</td><td class="r">${d.totals.inv}</td><td class="r">${money(d.totals.billed)}</td><td class="r">${money(d.totals.paid)}</td>${showDisc ? `<td class="r">${money(d.totals.disc)}</td>` : ''}<td class="r">${money(d.totals.closing)}</td></tr></tfoot></table>
+      <div style="margin-top:6px;color:#6b7686;font-size:10px;font-style:italic">Each payment appears in the month it was received, not in the month of its invoice.</div>
       ${d.payments.length ? `<h2>Payments received</h2><table><thead><tr><th>Date</th><th>Invoice</th><th>Method</th><th>Reference</th><th class="r">Amount</th></tr></thead><tbody>${pr}</tbody></table>` : ''}
       <div class="foot">Billed = invoices issued in the month (drafts and cancelled invoices are not counted). Paid = payments received in the month. Balance = billed − paid − settlement discount, carried forward. This is a computer-generated statement.</div></body></html>`;
   }
@@ -41447,7 +41541,7 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
     w.document.write(docHtml(d)); w.document.close();
   }
 
-  window.optmsOnboarding = { build, open, setRange, applyCustom, csv, whatsapp, print, _doc: () => S.data && docHtml(S.data), _tenureText: tenureText };
+  window.optmsOnboarding = { build, open, setRange, applyCustom, csv, whatsapp, _linkHint: linkHint, _linkSend: linkSend, _linkCopy: linkCopy, print, _doc: () => S.data && docHtml(S.data), _tenureText: tenureText };
   window.openOnboardingStatement = open;
 })();
 </script>

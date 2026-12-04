@@ -1903,6 +1903,9 @@ const SERVER = {
     tpl_recurring: <?= json_encode($settings['wa_tpl_recurring'] ?? '') ?>,
     tpl_festival:  <?= json_encode($settings['wa_tpl_festival'] ?? '') ?>,
     // Template names & langs (persisted so they survive page refresh)
+    msg_mode:                  <?= json_encode($settings['wa_msg_mode'] ?? 'session') ?>,
+    tpl_name_statement:        <?= json_encode($settings['wa_tpl_name_statement']        ?? '') ?>,
+    tpl_lang_statement:        <?= json_encode($settings['wa_tpl_lang_statement']        ?? 'en_US') ?>,
     tpl_name_invoice:          <?= json_encode($settings['wa_tpl_name_invoice']          ?? '') ?>,
     tpl_lang_invoice:          <?= json_encode($settings['wa_tpl_lang_invoice']          ?? 'en_US') ?>,
     tpl_name_estimate:         <?= json_encode($settings['wa_tpl_name_estimate']         ?? '') ?>,
@@ -6860,11 +6863,11 @@ Thank you for choosing {company_name}!
               <label>Sending Mode</label>
               <div style="display:flex;gap:10px;margin-top:6px">
                 <label style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:9px 14px;border:1.5px solid var(--border);border-radius:9px;flex:1;transition:.2s" id="mode-session-lbl">
-                  <input type="radio" name="wa-msg-mode" value="session" id="mode-session" onchange="setWAMode('session')" style="accent-color:var(--teal)">
+                  <input type="radio" name="wa-msg-mode" value="session" id="mode-session" onchange="setWAMode('session',{save:true})" style="accent-color:var(--teal)">
                   <div><div style="font-weight:700;font-size:12px">💬 Session</div><div style="font-size:10px;color:var(--muted)">24h window</div></div>
                 </label>
                 <label style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:9px 14px;border:1.5px solid var(--border);border-radius:9px;flex:1;transition:.2s" id="mode-template-lbl">
-                  <input type="radio" name="wa-msg-mode" value="template" id="mode-template" onchange="setWAMode('template')" style="accent-color:var(--teal)">
+                  <input type="radio" name="wa-msg-mode" value="template" id="mode-template" onchange="setWAMode('template',{save:true})" style="accent-color:var(--teal)">
                   <div><div style="font-weight:700;font-size:12px">✅ Templates</div><div style="font-size:10px;color:var(--muted)">Any time</div></div>
                 </label>
               </div>
@@ -6885,6 +6888,7 @@ Thank you for choosing {company_name}!
                 <div class="tpl-cell"><div class="field"><label>💚 Partial Payment</label><div style="display:flex;gap:6px"><input id="tpl-name-partial" placeholder="partial_payment" style="flex:1"><input id="tpl-lang-partial" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}paid {{4}}remaining {{5}}due {{6}}link</div></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}paid {{4}}remaining {{5}}due {{6}}link</div></div>
                 <div class="tpl-cell"><div class="field"><label>💰 Balance Reminder</label><div style="display:flex;gap:6px"><input id="tpl-name-balance-reminder" placeholder="balance_reminder" style="flex:1"><input id="tpl-lang-balance-reminder" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}paid {{4}}remaining {{5}}due {{6}}link</div></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}inv# {{3}}paid {{4}}remaining {{5}}due {{6}}link</div></div>
                 <div class="tpl-cell"><div class="field"><label>🎉 Festival Greeting</label><div style="display:flex;gap:6px"><input id="tpl-name-festival" placeholder="festival_greeting" style="flex:1"><input id="tpl-lang-festival" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}company {{3}}phone</div></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}company {{3}}phone</div></div>
+                <div class="tpl-cell"><div class="field"><label>🔗 Statement Link</label><div style="display:flex;gap:6px"><input id="tpl-name-statement" placeholder="account_statement_link" style="flex:1"><input id="tpl-lang-statement" placeholder="en_US" style="width:70px;text-align:center"></div><div style="font-size:10px;color:var(--muted);margin-top:2px">{{1}}name {{2}}company {{3}}link {{4}}valid until</div></div></div>
               </div>
 
               <!-- Client welcome message (own Save button — stored by api/welcome.php) -->
@@ -29010,6 +29014,8 @@ window.saveWASettings = async function() {
     wa_tpl_lang_balance_reminder: val('tpl-lang-balance-reminder') || 'en_US',
     wa_tpl_name_festival:  val('tpl-name-festival'),
     wa_tpl_lang_festival:  val('tpl-lang-festival')  || 'en_US',
+    wa_tpl_name_statement: val('tpl-name-statement'),
+    wa_tpl_lang_statement: val('tpl-lang-statement') || 'en_US',
   };
   // Update STATE immediately with all keys
   if (!STATE.settings.wa) STATE.settings.wa = {};
@@ -29049,6 +29055,8 @@ window.saveWASettings = async function() {
     tpl_lang_balance_reminder: payload.wa_tpl_lang_balance_reminder,
     tpl_name_festival: payload.wa_tpl_name_festival,
     tpl_lang_festival: payload.wa_tpl_lang_festival,
+    tpl_name_statement: payload.wa_tpl_name_statement,
+    tpl_lang_statement: payload.wa_tpl_lang_statement,
   });
   try {
     await api('api/settings.php', 'POST', payload);
@@ -30895,6 +30903,8 @@ async function loadAllData() {
         tpl_lang_balance_reminder: s.wa_tpl_lang_balance_reminder || 'en_US',
         tpl_name_festival: s.wa_tpl_name_festival || '',
         tpl_lang_festival: s.wa_tpl_lang_festival || 'en_US',
+        tpl_name_statement: s.wa_tpl_name_statement || '',
+        tpl_lang_statement: s.wa_tpl_lang_statement || 'en_US',
       };
       // Restore TPL_CUSTOM from PHP-bridge settings (runs synchronously before DOM ready)
       if (window.TPL_CUSTOM) {
@@ -31846,7 +31856,7 @@ function populateWAPage() {
   const mode  = wa.msg_mode || 'session';
   const radio = document.querySelector('input[name="wa-msg-mode"][value="' + mode + '"]');
   if (radio) { radio.checked = true; setWAMode(mode); }
-  const tpls  = ['invoice','estimate','reminder','overdue','paid','receipt','followup','recurring','partial','festival'];
+  const tpls  = ['invoice','estimate','reminder','overdue','paid','receipt','followup','recurring','partial','festival','statement'];
   tpls.forEach(t => {
     const nEl = document.getElementById('tpl-name-' + t);
     const lEl = document.getElementById('tpl-lang-' + t);
@@ -32746,7 +32756,7 @@ const _origTplLogoHTML = window.tplLogoHTML;
 
 
 // ── WA Template Mode ───────────────────────────────────────────
-function setWAMode(mode) {
+function setWAMode(mode, opts) {
   const sec = document.getElementById('tpl-names-section');
   const sLbl = document.getElementById('mode-session-lbl');
   const tLbl = document.getElementById('mode-template-lbl');
@@ -32755,6 +32765,11 @@ function setWAMode(mode) {
   if (tLbl) tLbl.style.borderColor = mode === 'template' ? 'var(--teal)' : 'var(--border)';
   if (!STATE.settings.wa) STATE.settings.wa = {};
   STATE.settings.wa.msg_mode = mode;
+  if (opts && opts.save) {
+    api('api/settings.php', 'POST', { wa_msg_mode: mode })
+      .then(() => toast(mode === 'template' ? '✅ Template mode saved' : '✅ 24-hour session mode saved', 'success'))
+      .catch(e => toast('❌ Could not save mode: ' + escHtml(e.message || ''), 'error'));
+  }
 }
 
 
@@ -41410,16 +41425,16 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
   function ensureLinkModal() {
     if ($('modal-onb-link')) return;
     const el = document.createElement('div'); el.className = 'modal-overlay'; el.id = 'modal-onb-link';
-    el.innerHTML = '<div class="modal" style="max-width:440px">' +
+    el.innerHTML = '<style id="onbl-css">#modal-onb-link .onbl-opt{display:flex;flex-direction:row;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:nowrap}#modal-onb-link .onbl-opt input[type=radio]{width:16px;height:16px;min-width:16px;flex:0 0 16px;margin:0;padding:0;accent-color:var(--teal)}#modal-onb-link .onbl-opt label{display:inline;width:auto;margin:0;white-space:nowrap;font-size:14px;font-weight:500;text-transform:none;letter-spacing:0;cursor:pointer}#modal-onb-link .onbl-dim{color:var(--muted);font-size:12px}#modal-onb-link .onbl-opt input[type=date]{width:auto;flex:0 0 auto;padding:6px 8px;border:1px solid var(--border);border-radius:8px;margin:0}</style>' + '<div class="modal" style="max-width:440px">' +
       '<div class="modal-header"><span><i class="fas fa-link" style="color:var(--teal);margin-right:8px"></i>Share statement link</span>' +
         '<button class="modal-close" type="button" aria-label="Close" onclick="closeModal(\'modal-onb-link\')"><i class="fas fa-times"></i></button></div>' +
       '<div class="modal-body" style="padding:18px 22px">' +
         '<div id="onbl-who" style="font-weight:700;margin-bottom:4px"></div>' +
         '<div style="color:var(--muted);font-size:12.5px;margin-bottom:14px">The client gets a private page with their live statement. No login needed.</div>' +
         '<div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:6px">Link valid for</div>' +
-        '<label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer"><input type="radio" name="onbl-v" id="onbl-v5" value="5" checked onchange="optmsOnboarding._linkHint()"> 5 days <span style="color:var(--muted);font-size:12px">(default)</span></label>' +
-        '<label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="radio" name="onbl-v" id="onbl-vc" value="c" onchange="optmsOnboarding._linkHint()"> Until a date ' +
-          '<input type="date" id="onbl-date" onfocus="document.getElementById(\'onbl-vc\').checked=true;optmsOnboarding._linkHint()" onchange="document.getElementById(\'onbl-vc\').checked=true;optmsOnboarding._linkHint()" style="padding:5px 8px;border:1px solid var(--border);border-radius:8px"></label>' +
+        '<div class="onbl-opt"><input type="radio" name="onbl-v" id="onbl-v5" value="5" checked onchange="optmsOnboarding._linkHint()"><label for="onbl-v5">5 days <span class="onbl-dim">(default)</span></label></div>' +
+        '<div class="onbl-opt"><input type="radio" name="onbl-v" id="onbl-vc" value="c" onchange="optmsOnboarding._linkHint()"><label for="onbl-vc">Until a date</label>' +
+          '<input type="date" id="onbl-date" onfocus="document.getElementById(\'onbl-vc\').checked=true;optmsOnboarding._linkHint()" onchange="document.getElementById(\'onbl-vc\').checked=true;optmsOnboarding._linkHint()"></div>' +
         '<div id="onbl-hint" style="margin-top:10px;font-size:12.5px;color:var(--muted)"></div>' +
         '<div id="onbl-result" style="margin-top:12px;display:none"></div>' +
       '</div>' +
@@ -41483,19 +41498,24 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
     const openWeb = () => { window.open('https://wa.me/' + full + '?text=' + encodeURIComponent(msg), '_blank'); toast('📱 WhatsApp opened — press send there', 'info'); closeModal('modal-onb-link'); };
     const cfg = (STATE.settings && STATE.settings.wa) || {};
     if (!(cfg.token && cfg.pid)) { openWeb(); return; }          // no Business API connected: open WhatsApp with the text typed in
+    const tplName = String(cfg.tpl_name_statement || '').trim();
+    if (!tplName) {                                              // no approved template: typed text is silently dropped by WhatsApp outside 24h, so do not pretend
+      toast('ℹ️ No statement template set (WhatsApp Setup → Statement Link) — opening WhatsApp so you can send it yourself', 'info', 6000);
+      openWeb(); return;
+    }
     linkBusy(true);
     try {
-      const res = await sendWABusinessMsg(full, msg, cfg.token, cfg.pid);
+      const res = await sendWABusinessMsg(full, msg, cfg.token, cfg.pid, {
+        name: tplName, lang: String(cfg.tpl_lang_statement || 'en_US').trim() || 'en_US',
+        params: [String(d.client.name || 'Customer'), String(company() || ''), r.url, r.expires_label]
+      });
       const wamid = (res && (res.wamid || (res.messages && res.messages[0] && res.messages[0].id))) || '';
       if (typeof logWAMessage === 'function') logWAMessage({ inv: null, client: d.client, type: 'unknown', msg, status: 'sent_api', wamid });
-      toast('✅ Statement link sent on WhatsApp', 'success'); closeModal('modal-onb-link');
+      toast('✅ Statement link sent to WhatsApp (template)', 'success'); closeModal('modal-onb-link');
     } catch (e) {
       const m = String(e.message || '');
       if (typeof logWAMessage === 'function') logWAMessage({ inv: null, client: d.client, type: 'unknown', msg, status: 'failed', error: m });
-      if (/24 hours|re-?engagement|session-only|outside the allowed window/i.test(m)) {
-        // WhatsApp only allows a typed message to a client who wrote to you in the last 24 hours
-        if (confirm('This client has not messaged you in the last 24 hours, so WhatsApp does not allow this message to be sent from the app.\n\nOpen WhatsApp with the message ready instead? (you press send there)')) openWeb();
-      } else toast('❌ ' + escHtml(m), 'error', 6000);
+      toast('❌ ' + escHtml(m), 'error', 7000);
     }
     linkBusy(false);
   }
