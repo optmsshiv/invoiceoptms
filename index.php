@@ -32415,6 +32415,7 @@ window.sendManualWA = async function() {
     const res = await sendWABusinessMsg(full, msg, wa.token, wa.pid);   // plain text message
     const wamid = res?.wamid || res?.messages?.[0]?.id || '';
     logWAMessage({ inv: null, client, type: 'unknown', msg, status: 'sent_api', wamid });
+    try { logActivity('wa_send', 'WhatsApp message sent', (client && client.name ? client.name : phone) + ' — manual message'); } catch (e) {}
     toast('✅ Message sent', 'success');
     document.getElementById('wa-manual-msg').value = '';
     if (typeof waUpdateCounter === 'function') waUpdateCounter('wa-manual-msg', 'wa-manual-counter');
@@ -36914,6 +36915,20 @@ function _actTypeInfo(type) {
     cash_in_hand_edit:      {icon:'✏️', label:'Cash Edited',   col:'#43A047', bg:'#e8f5e9'},
     cash_in_hand_correction:{icon:'⚖️', label:'Correction',    col:'#E65100', bg:'#fbe9e7'},
     settings_updated:       {icon:'⚙️', label:'Settings',      col:'#546E7A', bg:'#eceff1'},
+    // ── Added: events that were being saved but showed as a grey dot ──
+    reminder_paused:        {icon:'⏸️', label:'Rem.Paused',    col:'#B45309', bg:'#fef3c7'},
+    reminder_resumed:       {icon:'▶️', label:'Rem.Resumed',   col:'#15803D', bg:'#dcfce7'},
+    reminder_settings:      {icon:'⏰', label:'Rem.Settings',  col:'#546E7A', bg:'#eceff1'},
+    statement_link:         {icon:'🔗', label:'Stmt Link',     col:'#00695C', bg:'#e0f2f1'},
+    welcome_settings:       {icon:'👋', label:'Welcome Set.',  col:'#546E7A', bg:'#eceff1'},
+    welcome_sent:           {icon:'👋', label:'Welcome',       col:'#2E7D32', bg:'#e8f5e9'},
+    role_permission_set:    {icon:'🔐', label:'Permission',    col:'#5C6BC0', bg:'#e8eaf6'},
+    role_permission_bulk_set:{icon:'🔐', label:'Perm. Reset',  col:'#5C6BC0', bg:'#e8eaf6'},
+    topup:                  {icon:'💵', label:'Cash Added',    col:'#2E7D32', bg:'#e8f5e9'},
+    edit:                   {icon:'✏️', label:'Edited',        col:'#43A047', bg:'#e8f5e9'},
+    correction:             {icon:'⚖️', label:'Correction',    col:'#E65100', bg:'#fbe9e7'},
+    carry_forward:          {icon:'➡️', label:'Carry Fwd',     col:'#00838F', bg:'#e0f7fa'},
+    undo_carry_forward:     {icon:'↩️', label:'Undo Carry',    col:'#C62828', bg:'#ffebee'},
     customer_archived:      {icon:'📦', label:'Cl.Archived',    col:'#78909C', bg:'#eceff1'},
     customer_restored:      {icon:'♻️', label:'Cl.Restored',    col:'#2E7D32', bg:'#e8f5e9'},
   };

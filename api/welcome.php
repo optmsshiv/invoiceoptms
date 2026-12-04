@@ -267,6 +267,8 @@ try {
         welSetSetting($db, 'welcome_body_product', (string)($body['body_product'] ?? ''));
         welSetSetting($db, 'wa_tpl_name_welcome', $tpl);
         welSetSetting($db, 'wa_tpl_lang_welcome', trim((string)($body['wa_lang'] ?? '')) ?: 'en_US');
+        try { logActivity((int)($_SESSION['user_id'] ?? 0), 'welcome_settings', 'settings', 0,
+              'Welcome message settings saved' . ($tpl !== '' ? ' (template ' . $tpl . ')' : '') . (!empty($body['auto']) ? ', auto-send ON' : ', auto-send OFF')); } catch (Throwable $e) {}
         echo json_encode(['success' => true]);
         exit;
     }
@@ -360,6 +362,8 @@ try {
         }
 
         $anySent = $result['whatsapp']['status'] === 'sent' || $result['email']['status'] === 'sent';
+        try { logActivity((int)($_SESSION['user_id'] ?? 0), 'welcome_sent', 'client', $cid,
+              'Welcome message for ' . $c['name'] . ' — WhatsApp: ' . $result['whatsapp']['status'] . ', Email: ' . $result['email']['status']); } catch (Throwable $e) {}
         echo json_encode(['success' => true, 'sent' => $anySent, 'result' => $result]);
         exit;
     }

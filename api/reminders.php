@@ -38,6 +38,13 @@ function remLogPauseEvent(PDO $db, string $kind, string $scope, int $refId, stri
            ->execute([$invId, $scope === 'invoice' ? ltrim($name, '#') : null, $scope === 'client' ? $name : null,
                       $kind === 'pause' ? 'paused' : 'resumed', 'whatsapp', 'skipped', $msg]);
     } catch (Throwable $e) { error_log('remLogPauseEvent: ' . $e->getMessage()); }
+    // Also show it on the Activity page (who did it is recorded as the logged-in user)
+    try {
+        if (function_exists('logActivity')) {
+            logActivity((int)($_SESSION['user_id'] ?? 0), $kind === 'pause' ? 'reminder_paused' : 'reminder_resumed',
+                        $scope === 'client' ? 'client' : 'invoice', $refId, $msg);
+        }
+    } catch (Throwable $e) { error_log('remLogPauseEvent activity: ' . $e->getMessage()); }
 }
 
 // ── Allowed values — guarded defines prevent fatal on re-include ──
@@ -420,6 +427,15 @@ try {
             ':sh' => max(0, min(23, (int)$pick('send_hour', 9))),
             ':sm' => max(0, min(59, (int)$pick('send_minute', 0))),
         ]);
+        try {
+            if (function_exists('logActivity')) {
+                $chg = [];
+                foreach (['before_days'=>'before due','on_due'=>'on due date','overdue_freq'=>'overdue every','max_overdue'=>'max overdue','channel'=>'channel','send_hour'=>'hour','send_minute'=>'minute'] as $k => $lbl) {
+                    if (array_key_exists($k, $body) && (string)($cur[$k] ?? '') !== (string)$body[$k]) $chg[] = $lbl . ': ' . ($cur[$k] ?? '—') . ' → ' . $body[$k];
+                }
+                if ($chg) logActivity((int)($_SESSION['user_id'] ?? 0), 'reminder_settings', 'settings', 0, 'Reminder settings changed — ' . implode('; ', $chg));
+            }
+        } catch (Throwable $e) { error_log('reminder settings activity: ' . $e->getMessage()); }
         echo json_encode(['success' => true]);
         exit;
     }

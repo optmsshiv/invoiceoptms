@@ -274,6 +274,14 @@ try {
     $db->prepare('INSERT INTO statement_links (token, client_id, expires_at, created_by) VALUES (?,?,?,?)')
        ->execute([$token, $cid, $exp->format('Y-m-d H:i:s'), $by]);
 
+    try {
+        if (function_exists('logActivity')) {
+            $cn = $db->prepare('SELECT name FROM clients WHERE id=?'); $cn->execute([$cid]);
+            logActivity((int)($_SESSION['user_id'] ?? 0), 'statement_link', 'client', $cid,
+                'Statement link created for ' . ((string)$cn->fetchColumn() ?: ('client #' . $cid)) . ' — valid until ' . $exp->format('j M Y'));
+        }
+    } catch (Throwable $e) { error_log('statement activity: ' . $e->getMessage()); }
+
     $host = $_SERVER['HTTP_HOST'] ?? '';
     $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/api/statement.php')), '/');   // …/api
     $url  = 'https://' . $host . $base . '/statement.php?t=' . $token;

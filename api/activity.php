@@ -154,9 +154,10 @@ try {
     // ── DELETE: clear log (admin only) ────────────────────────────
     if ($method === 'DELETE') {
         $user = currentUser();
-        if (($user['role'] ?? '') !== 'admin') {
+        $role = $user['role'] ?? ($_SESSION['user_role'] ?? '');
+        if (!in_array($role, ['owner', 'admin', 'super_admin'], true)) {
             http_response_code(403);
-            echo json_encode(['success' => false, 'error' => 'Admin only']);
+            echo json_encode(['success' => false, 'error' => 'Only the owner or an admin can clear the log']);
             exit;
         }
         $db->exec('DELETE FROM activity_log');

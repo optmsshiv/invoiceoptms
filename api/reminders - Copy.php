@@ -8,12 +8,37 @@ date_default_timezone_set('Asia/Kolkata');
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/reminder_pause.php';
 requireLogin();
 
 header('Content-Type: application/json');
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
 $isLog  = isset($_GET['log']);
+
+// Owner and super_admin can always pause/resume reminders; any other role needs
+// the permission 'action.reminder.pause' (Team Permissions).
+function remCanPause(): bool {
+    if (in_array($_SESSION['user_role'] ?? '', ['owner', 'super_admin'], true)) return true;
+    return function_exists('can') && can('action.reminder.pause');
+}
+
+// Pause / resume are written to the reminder log (and the activity log) so there
+// is a record of who stopped reminders for whom, and why.
+function remLogPauseEvent(PDO $db, string $kind, string $scope, int $refId, string $name, ?string $until, string $reason, string $by): void {
+    try {
+        $what = ($scope === 'client' ? 'client ' : 'invoice ') . $name;
+        $msg  = ($kind === 'pause' ? 'Reminders paused for ' : 'Reminders resumed for ') . $what
+              . ($kind === 'pause' ? ($until ? ' until ' . $until : ' until resumed') : '')
+              . ($reason !== '' ? ' — ' . $reason : '')
+              . ($by !== '' ? ' (by ' . $by . ')' : '');
+        $invId = $scope === 'invoice' ? $refId : null;
+        $db->prepare("INSERT INTO reminder_log (invoice_id, invoice_num, client_name, type, channel, status, message)
+                      VALUES (?,?,?,?,?,?,?)")
+           ->execute([$invId, $scope === 'invoice' ? ltrim($name, '#') : null, $scope === 'client' ? $name : null,
+                      $kind === 'pause' ? 'paused' : 'resumed', 'whatsapp', 'skipped', $msg]);
+    } catch (Throwable $e) { error_log('remLogPauseEvent: ' . $e->getMessage()); }
+}
 
 // ── Allowed values — guarded defines prevent fatal on re-include ──
 if (!defined('REM_TYPES')) {
@@ -61,6 +86,8 @@ try {
         INDEX `idx_ptp_date` (`promise_date`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
+    rpEnsureSchema($db);   // "Pause reminders" table (self-migrating)
+
     $db->exec("CREATE TABLE IF NOT EXISTS `reminder_log` (
         `id`          INT UNSIGNED  NOT NULL AUTO_INCREMENT,
         `invoice_id`  INT UNSIGNED  NULL,
@@ -85,6 +112,11 @@ try {
                  ORDER BY promise_date ASC"
             );
             echo json_encode(['success' => true, 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+            exit;
+        }
+        // ── GET active reminder pauses ────────────────────────────
+        if ($action === 'pauses') {
+            echo json_encode(['success' => true, 'data' => rpListActive($db), 'can_pause' => remCanPause()]);
             exit;
         }
         if ($isLog) {
@@ -121,7 +153,8 @@ try {
             );
             $promises = $stmt3->fetchAll(PDO::FETCH_ASSOC);
 
-            echo json_encode(['success' => true, 'settings' => $settings, 'log' => $log, 'promises' => $promises]);
+            echo json_encode(['success' => true, 'settings' => $settings, 'log' => $log, 'promises' => $promises,
+                              'pauses' => rpListActive($db), 'can_pause' => remCanPause()]);
         }
         exit;
     }
@@ -258,10 +291,113 @@ try {
         exit;
     }
 
+    // ── POST: pause reminders for a client or one invoice ─────────
+    if ($method === 'POST' && $action === 'pause') {
+        if (!remCanPause()) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => "You don't have permission to pause reminders. Ask the owner."]);
+            exit;
+        }
+        $scope = $body['scope'] ?? '';
+        $refId = (int)($body['ref_id'] ?? 0);
+        if (!in_array($scope, ['client', 'invoice'], true) || $refId <= 0) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Choose a client or an invoice to pause.']);
+            exit;
+        }
+        $until = trim((string)($body['until_date'] ?? ''));
+        if ($until === '') {
+            $until = null;
+        } else {
+            $d = DateTime::createFromFormat('Y-m-d', $until);
+            if (!$d || $d->format('Y-m-d') !== $until) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'error' => 'Invalid end date. Use YYYY-MM-DD.']);
+                exit;
+            }
+            if ($until < date('Y-m-d')) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'error' => 'The pause end date cannot be in the past.']);
+                exit;
+            }
+        }
+        $reason = mb_substr(trim((string)($body['reason'] ?? '')), 0, 255);
+
+        // Name for the history / badges, and make sure the record exists
+        if ($scope === 'client') {
+            $q = $db->prepare('SELECT name FROM clients WHERE id=?');
+            $q->execute([$refId]);
+            $name = $q->fetchColumn();
+            $label = 'client';
+        } else {
+            $q = $db->prepare('SELECT invoice_number, client_name FROM invoices WHERE id=?');
+            $q->execute([$refId]);
+            $row  = $q->fetch(PDO::FETCH_ASSOC);
+            $name = $row ? ('#' . $row['invoice_number']) : false;
+            $label = 'invoice';
+        }
+        if ($name === false || $name === null) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'error' => 'That ' . $label . ' was not found.']);
+            exit;
+        }
+
+        $user = currentUser();
+        $uid  = (int)($user['id'] ?? 0) ?: null;
+        $uname = mb_substr((string)($user['name'] ?? ''), 0, 120);
+
+        $existing = rpFind($db, $scope, $refId);
+        if ($existing) {
+            // Already paused — just update the end date / reason
+            $db->prepare('UPDATE reminder_pauses SET until_date=?, reason=?, ref_name=? WHERE id=?')
+               ->execute([$until, $reason ?: null, $name, $existing['id']]);
+            $pid = (int)$existing['id'];
+        } else {
+            $db->prepare('INSERT INTO reminder_pauses (scope, ref_id, ref_name, until_date, reason, created_by, created_by_name)
+                          VALUES (?,?,?,?,?,?,?)')
+               ->execute([$scope, $refId, $name, $until, $reason ?: null, $uid, $uname]);
+            $pid = (int)$db->lastInsertId();
+        }
+
+        remLogPauseEvent($db, 'pause', $scope, $refId, (string)$name, $until, $reason, $uname);
+        echo json_encode(['success' => true, 'id' => $pid, 'data' => rpListActive($db)]);
+        exit;
+    }
+
+    // ── POST: resume reminders (lift a pause now) ─────────────────
+    if ($method === 'POST' && $action === 'resume') {
+        if (!remCanPause()) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => "You don't have permission to resume reminders. Ask the owner."]);
+            exit;
+        }
+        $scope = $body['scope'] ?? '';
+        $refId = (int)($body['ref_id'] ?? 0);
+        if (!in_array($scope, ['client', 'invoice'], true) || $refId <= 0) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Choose a client or an invoice.']);
+            exit;
+        }
+        $user  = currentUser();
+        $uname = mb_substr((string)($user['name'] ?? ''), 0, 120);
+        $cur   = rpFind($db, $scope, $refId);
+        // Also release rows whose end date has already passed (tidy-up) — harmless
+        $db->prepare("UPDATE reminder_pauses SET released_at=NOW(), released_by_name=?, release_note='manual'
+                      WHERE scope=? AND ref_id=? AND released_at IS NULL")
+           ->execute([$uname, $scope, $refId]);
+        if ($cur) remLogPauseEvent($db, 'resume', $scope, $refId, (string)($cur['ref_name'] ?? ''), null, '', $uname);
+        echo json_encode(['success' => true, 'data' => rpListActive($db)]);
+        exit;
+    }
+
     // ── POST: save reminder settings ──────────────────────────────
     if ($method === 'POST') {
-        // validate channel against allowed list, default to 'whatsapp' if invalid or missing
-        $channel = in_array($body['channel'] ?? '', explode(',', REM_CHANNELS)) ? $body['channel'] : 'whatsapp';
+        // Only change the fields that were actually sent — a save that carries just one
+        // field must not silently reset the others to their defaults.
+        $cur = $db->query('SELECT * FROM reminder_settings WHERE id=1')->fetch(PDO::FETCH_ASSOC) ?: [];
+        $pick = fn(string $k, $def) => array_key_exists($k, $body) ? $body[$k] : ($cur[$k] ?? $def);
+        $chIn    = $pick('channel', 'whatsapp');
+        $channel = in_array($chIn, explode(',', REM_CHANNELS)) ? $chIn : 'whatsapp';
 
         $stmt = $db->prepare(
             'INSERT INTO reminder_settings (id, before_days, on_due, overdue_freq, max_overdue, channel, send_hour, send_minute)
@@ -276,13 +412,13 @@ try {
                send_minute  = VALUES(send_minute)'
         );
         $stmt->execute([
-            ':bd' => (int)($body['before_days']  ?? 3),
-            ':od' => (int)($body['on_due']        ?? 1),
-            ':of' => (int)($body['overdue_freq']  ?? 7),
-            ':mo' => (int)($body['max_overdue']   ?? 3),
+            ':bd' => (int)$pick('before_days', 3),
+            ':od' => (int)$pick('on_due', 1),
+            ':of' => (int)$pick('overdue_freq', 7),
+            ':mo' => (int)$pick('max_overdue', 3),
             ':ch' => $channel,
-            ':sh' => max(0, min(23, (int)($body['send_hour']   ?? 9))),
-            ':sm' => max(0, min(59, (int)($body['send_minute'] ?? 0))),
+            ':sh' => max(0, min(23, (int)$pick('send_hour', 9))),
+            ':sm' => max(0, min(59, (int)$pick('send_minute', 0))),
         ]);
         echo json_encode(['success' => true]);
         exit;
@@ -292,6 +428,11 @@ try {
     // FIX #2: Removed && $isLog — DELETE always clears the log regardless of query param.
     // There is only one DELETE action in this endpoint, so ?log=1 guard was wrong.
     if ($method === 'DELETE') {
+        if (!in_array($_SESSION['user_role'] ?? '', ['owner', 'super_admin', 'admin'], true)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'Only the owner or an admin can clear the reminder history.']);
+            exit;
+        }
         $db->exec('DELETE FROM reminder_log');
         echo json_encode(['success' => true]);
         exit;
