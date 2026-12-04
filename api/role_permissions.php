@@ -83,6 +83,10 @@ try {
     // in auth.php) — same owner-only-by-default posture as the two above.
     $ensurePermissionKey('action.reports.finance_share', 'Share Finance Report', 'action.settings.cih_restrict_toggle', 'Actions');
 
+    // Pause / resume invoice and client reminders (Reminders page + invoice row menu).
+    // Owner always can; other roles only when this is turned on here. Closed by default.
+    $ensurePermissionKey('action.reminder.pause', 'Pause / Resume Reminders', 'action.reports.finance_share', 'Actions');
+
     $tStmt = $master->prepare('SELECT plan FROM tenants WHERE id=?');
     $tStmt->execute([$tenantId]);
     $plan = $tStmt->fetchColumn() ?: 'trial';
