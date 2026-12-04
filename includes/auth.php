@@ -309,13 +309,25 @@ function doLogout(): void {
 function logActivity(int $userId, string $action, string $entityType,
                      int $entityId, string $details = ''): void {
     try {
-        getDB()->prepare(
+        $db = getDB();
+        // Staff accounts live in the MASTER `users` table, but activity_log.user_id has a foreign key
+        // to the TENANT `users` table. An id that is not there made the insert fail (and the failure
+        // was swallowed), so nothing was ever logged. Use NULL for an id this tenant doesn't know.
+        static $known = [];
+        if (!array_key_exists($userId, $known)) {
+            try {
+                $c = $db->prepare('SELECT 1 FROM users WHERE id = ?');
+                $c->execute([$userId]);
+                $known[$userId] = (bool)$c->fetchColumn();
+            } catch (Throwable $e) { $known[$userId] = false; }
+        }
+        $db->prepare(
             'INSERT INTO activity_log
                (user_id, action, entity_type, entity_id, details, ip_address, created_at)
              VALUES (?,?,?,?,?,?,?)'
-        )->execute([$userId, $action, $entityType, $entityId,
+        )->execute([$known[$userId] ? $userId : null, $action, $entityType, $entityId,
                     $details, $_SERVER['REMOTE_ADDR'] ?? '', date('Y-m-d H:i:s')]);
-    } catch (Exception $e) { /* non-fatal */ }
+    } catch (Throwable $e) { error_log('logActivity failed: ' . $e->getMessage()); }
 }
 
 // ── Master audit log (writes to master DB) ────────────────────────

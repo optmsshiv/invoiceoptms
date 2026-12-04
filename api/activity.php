@@ -131,6 +131,17 @@ try {
         $uid  = $user['id'] ?? $_SESSION['user_id'] ?? null;
         $ip   = $_SERVER['REMOTE_ADDR'] ?? null;
 
+        // The logged-in id can belong to the main (master) users table and not exist in this
+        // tenant's `users` table. activity_log.user_id has a foreign key to it, so an unknown id
+        // made EVERY save fail. Store NULL in that case instead of losing the entry.
+        if ($uid) {
+            try {
+                $chk = $db->prepare('SELECT 1 FROM users WHERE id = ?');
+                $chk->execute([(int)$uid]);
+                if (!$chk->fetchColumn()) $uid = null;
+            } catch (Throwable $e) { $uid = null; }
+        }
+
         $stmt = $db->prepare(
             'INSERT INTO activity_log (user_id, action, entity_type, entity_id, details, ip_address, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?)'
