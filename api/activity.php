@@ -168,8 +168,9 @@ try {
     http_response_code(405);
     echo json_encode(['success' => false, 'error' => 'Method not allowed']);
 
-} catch (Exception $e) {
+} catch (Throwable $e) {
     error_log('activity.php error: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['success' => false, 'error' => 'Server error']);
+    $r = $_SESSION['user_role'] ?? '';
+    echo json_encode(['success' => false, 'error' => 'Server error' . (in_array($r, ['owner','admin','super_admin'], true) ? ': ' . $e->getMessage() : '')]);
 }

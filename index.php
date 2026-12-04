@@ -33184,7 +33184,10 @@ async function loadFeatureData() {
     // Build map of DB ids for dedup
     const dbIds = new Set(dbLog.map(e => e.id));
     // Keep localStorage entries not yet in DB (sent in current session before DB sync)
-    const lsOnly = lsLog.filter(e => !dbIds.has(e.id));
+    // Only entries from the last 10 minutes can be "not yet synced". Older ones that are missing from the
+    // server were deleted there (Clear Log), so they must not be brought back from this browser's copy.
+    const recentCut = Date.now() - 10 * 60 * 1000;
+    const lsOnly = lsLog.filter(e => !dbIds.has(e.id) && e.ts && new Date(e.ts).getTime() >= recentCut);
     // Merge: DB first (newest first from API), then unsaved localStorage entries
     const merged = [...dbLog, ...lsOnly].slice(0, MSG_LOG_MAX);
     saveMsgLog(merged);
@@ -36706,9 +36709,13 @@ function renderActivityLog() {
     }));
     _actFiltered=[...STATE.activity]; _actPage=0;
     _renderActivityStats(); _renderActivityTimeline(true);
-  }).catch(()=>{
+  }).catch((e)=>{
     _actFiltered=[...STATE.activity]; _actPage=0;
     _renderActivityStats(); _renderActivityTimeline(true);
+    if (!STATE.activity.length) {
+      const el2 = document.getElementById('activity-timeline');
+      if (el2) el2.innerHTML = '<div style="text-align:center;padding:40px;color:#C62828;background:var(--card);border-radius:var(--r)"><i class="fas fa-triangle-exclamation" style="font-size:26px;display:block;margin-bottom:10px"></i><b>Could not load the activity log</b><div style="margin-top:6px;font-size:12.5px;color:var(--muted)">' + escHtml((e && e.message) || 'Server error') + '</div></div>';
+    }
   });
 }
 
@@ -38759,6 +38766,7 @@ const WA_LOG = {
       const d = await r.json();
 
       if (d.success) {
+        try { localStorage.removeItem(MSG_LOG_KEY); } catch (e) {}   // this browser's saved copy, or the old entries come back on next load
         toast('✅ All logs cleared', 'success');
         await renderWALog();
       } else {
