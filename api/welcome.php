@@ -332,8 +332,8 @@ try {
                 welLog($db, $cid, 'whatsapp', $ok ? 'sent' : 'failed', $ok ? $tplName : $err, $by);
                 try {   // also visible in the WhatsApp message log
                     $db->prepare("INSERT INTO wa_message_log (entry_id, ts, type, status, client, phone, inv_id, inv_num, inv_amt, inv_status, msg, error)
-                                  VALUES (?, NOW(), 'welcome', ?, ?, ?, '', '', '', '', ?, ?)")
-                       ->execute(['welcome_' . $cid . '_' . date('YmdHis'), $ok ? 'sent_api' : 'failed', $c['name'], $phone, '[welcome] ' . $tplName, $ok ? null : $err]);
+                                  VALUES (?, ?, 'welcome', ?, ?, ?, '', '', '', '', ?, ?)")
+                       ->execute(['welcome_' . $cid . '_' . date('YmdHis'), date('Y-m-d H:i:s'), $ok ? 'sent_api' : 'failed', $c['name'], $phone, '[welcome] ' . $tplName, $ok ? null : $err]);
                 } catch (Throwable $e) { error_log('welcome wa log: ' . $e->getMessage()); }
             }
 
@@ -353,8 +353,8 @@ try {
                 $result['email'] = $ok ? ['status' => 'sent', 'reason' => ''] : ['status' => 'failed', 'reason' => $err];
                 welLog($db, $cid, 'email', $ok ? 'sent' : 'failed', $ok ? $subject : $err, $by);
                 try {
-                    $db->prepare("INSERT INTO email_logs (invoice_id, type, to_email, to_name, subject, status, error_msg, created_at) VALUES (NULL, 'welcome', ?, ?, ?, ?, ?, NOW())")
-                       ->execute([$email, $c['name'], $subject, $ok ? 'sent' : 'failed', $ok ? null : $err]);
+                    $db->prepare("INSERT INTO email_logs (invoice_id, type, to_email, to_name, subject, status, error_msg, created_at) VALUES (NULL, 'welcome', ?, ?, ?, ?, ?, ?)")
+                       ->execute([$email, $c['name'], $subject, $ok ? 'sent' : 'failed', $ok ? null : $err, date('Y-m-d H:i:s')]);
                 } catch (Throwable $e) { error_log('welcome email log: ' . $e->getMessage()); }
             }
         } finally {

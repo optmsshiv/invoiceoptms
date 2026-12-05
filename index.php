@@ -8131,6 +8131,9 @@ View Invoice: {{6}}</pre></details>
             <option value="payment_overdue">🔴 Overdue Alert</option>
             <option value="payment_reminder">🔔 Due Reminder</option>
             <option value="invoice_followup">📞 Follow-up</option>
+            <option value="welcome">👋 Welcome</option>
+            <option value="statement_link">🔗 Statement Link</option>
+            <option value="manual">✍️ Manual</option>
           </select>
           <select
             id="msglog-filter-status"
@@ -29847,6 +29850,9 @@ const MSG_TYPE_META = {
   payment_reminder: { icon:'🔔', label:'Due Reminder',     color:'#F57F17' },
   split_payment:    { icon:'⚡', label:'Split Payment',    color:'#7B1FA2' },
   invoice_followup: { icon:'📋', label:'Follow-up',        color:'#546E7A' },
+  welcome:          { icon:'👋', label:'Welcome',          color:'#1A7A5E' },
+  statement_link:   { icon:'🔗', label:'Statement Link',   color:'#00695C' },
+  manual:           { icon:'✍️', label:'Manual',           color:'#2563EB' },
   unknown:          { icon:'💬', label:'Message',          color:'#757575' },
 };
 const MSG_STATUS_META = {
@@ -32414,14 +32420,14 @@ window.sendManualWA = async function() {
   try {
     const res = await sendWABusinessMsg(full, msg, wa.token, wa.pid);   // plain text message
     const wamid = res?.wamid || res?.messages?.[0]?.id || '';
-    logWAMessage({ inv: null, client, type: 'unknown', msg, status: 'sent_api', wamid });
+    logWAMessage({ inv: null, client, type: 'manual', msg, status: 'sent_api', wamid });
     try { logActivity('wa_send', 'WhatsApp message sent', (client && client.name ? client.name : phone) + ' — manual message'); } catch (e) {}
     toast('✅ Message sent', 'success');
     document.getElementById('wa-manual-msg').value = '';
     if (typeof waUpdateCounter === 'function') waUpdateCounter('wa-manual-msg', 'wa-manual-counter');
   } catch (e) {
     const m = String(e.message || '');
-    logWAMessage({ inv: null, client, type: 'unknown', msg, status: 'failed', error: m });
+    logWAMessage({ inv: null, client, type: 'manual', msg, status: 'failed', error: m });
     if (/24 hours|re-?engagement|session-only|outside the allowed window/i.test(m)) {
       // WhatsApp only allows typed messages to clients who wrote to you in the last 24 hours
       if (confirm('This client has not messaged you in the last 24 hours, so WhatsApp does not allow a typed message from the app.\n\nOpen WhatsApp with this text instead? (you press send there)')) openWeb();
@@ -38891,6 +38897,9 @@ async function renderWALog(resetPage = false) {
       invoice_followup:  { bg:'#FDF0F7', color:'#9D174D', icon:'fa-phone-alt',          label:'Follow-up',      alert:true  },
       balance_reminder:  { bg:'#FFF4E5', color:'#92400E', icon:'fa-wallet',             label:'Bal. Reminder',  alert:false },
       festival:          { bg:'#F0EFFD', color:'#5B52C7', icon:'fa-star',               label:'Festival',       alert:false },
+      welcome:           { bg:'#EDFAF4', color:'#1A7A5E', icon:'fa-hand-sparkles',      label:'Welcome',        alert:false },
+      statement_link:    { bg:'#E0F2F1', color:'#00695C', icon:'fa-link',               label:'Statement Link', alert:false },
+      manual:            { bg:'#EEF5FF', color:'#2563EB', icon:'fa-pen',                label:'Manual',         alert:false },
       unknown:           { bg:'#F5F5F5', color:'#888',    icon:'fa-question-circle',    label:'Unknown',        alert:false },
     };
     const statusBadge = {
@@ -41533,11 +41542,11 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
         params: [String(d.client.name || 'Customer'), String(company() || ''), r.url, r.expires_label]
       });
       const wamid = (res && (res.wamid || (res.messages && res.messages[0] && res.messages[0].id))) || '';
-      if (typeof logWAMessage === 'function') logWAMessage({ inv: null, client: d.client, type: 'unknown', msg, status: 'sent_api', wamid });
+      if (typeof logWAMessage === 'function') logWAMessage({ inv: null, client: d.client, type: 'statement_link', msg, status: 'sent_api', wamid });
       toast('✅ Statement link sent to WhatsApp (template)', 'success'); closeModal('modal-onb-link');
     } catch (e) {
       const m = String(e.message || '');
-      if (typeof logWAMessage === 'function') logWAMessage({ inv: null, client: d.client, type: 'unknown', msg, status: 'failed', error: m });
+      if (typeof logWAMessage === 'function') logWAMessage({ inv: null, client: d.client, type: 'statement_link', msg, status: 'failed', error: m });
       toast('❌ ' + escHtml(m), 'error', 7000);
     }
     linkBusy(false);
