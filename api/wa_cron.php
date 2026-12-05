@@ -248,6 +248,21 @@ function waCronLog($db, int $invId, string $type, array $inv, string $tplName, b
     }
 }
 
+// ── The cron's memory must survive "Clear Log" ───────────────────
+// Whether a reminder was already sent today / how many were sent / when the last one went is read from
+// wa_message_log. Clearing the Message Log therefore made the cron forget, and it re-sent today's reminders
+// (duplicates to customers) and restarted the overdue count. Every cron send is also written to reminder_log
+// (a separate history), so the checks below look at BOTH tables and use whichever remembers more.
+function waRemTypes(string $type): array {
+    return match($type) {
+        'payment_reminder' => ['due_reminder', 'due_soon', 'due_today'],
+        'payment_overdue'  => ['overdue'],
+        'invoice_followup' => ['followup'],
+        default            => [$type],
+    };
+}
+function waRemPlaceholders(array $t): string { return implode(',', array_fill(0, count($t), '?')); }
+
 // ── Already sent this type today for this invoice? ───────────────
 function waAlreadySentToday($db, int $invId, string $type): bool {
     try {
@@ -262,6 +277,13 @@ function waAlreadySentToday($db, int $invId, string $type): bool {
         );
         $stmt->execute([(string)$invId, $type]);
         if ((bool)$stmt->fetch()) return true;
+        try {   // second memory: reminder_log (not touched by Clear Log)
+            $rt = waRemTypes($type);
+            $r = $db->prepare("SELECT id FROM reminder_log WHERE invoice_id=? AND type IN (" . waRemPlaceholders($rt) . ")
+                               AND channel='whatsapp' AND status='sent' AND DATE(sent_at)=CURDATE() LIMIT 1");
+            $r->execute(array_merge([$invId], $rt));
+            if ($r->fetch()) return true;
+        } catch (Throwable $e) {}
         return waFailedToday($db, $invId, $type) >= WA_MAX_FAILS_PER_DAY;   // give up for today after 3 failures
     } catch (Exception $e) {
         return false;
@@ -286,7 +308,15 @@ function waCountSent($db, int $invId, string $type): int {
              WHERE inv_id=? AND type=? AND status IN ('sent_api','sent_web')"
         );
         $stmt->execute([(string)$invId, $type]);
-        return (int)$stmt->fetchColumn();
+        $n = (int)$stmt->fetchColumn();
+        try {
+            $rt = waRemTypes($type);
+            $r = $db->prepare("SELECT COUNT(*) FROM reminder_log WHERE invoice_id=? AND type IN (" . waRemPlaceholders($rt) . ")
+                               AND channel='whatsapp' AND status='sent'");
+            $r->execute(array_merge([$invId], $rt));
+            $n = max($n, (int)$r->fetchColumn());
+        } catch (Throwable $e) {}
+        return $n;
     } catch (Exception $e) {
         return 0;
     }
@@ -301,8 +331,18 @@ function waLastSent($db, int $invId, array $types): ?string {
              WHERE inv_id=? AND type IN ({$placeholders}) AND status IN ('sent_api','sent_web')"
         );
         $stmt->execute(array_merge([(string)$invId], $types));
-        $val = $stmt->fetchColumn();
-        return $val ?: null;
+        $val = $stmt->fetchColumn() ?: null;
+        try {
+            $rt = [];
+            foreach ($types as $t) $rt = array_merge($rt, waRemTypes($t));
+            $rt = array_values(array_unique($rt));
+            $r = $db->prepare("SELECT MAX(sent_at) FROM reminder_log WHERE invoice_id=? AND type IN (" . waRemPlaceholders($rt) . ")
+                               AND channel='whatsapp' AND status='sent'");
+            $r->execute(array_merge([$invId], $rt));
+            $v2 = $r->fetchColumn() ?: null;
+            if ($v2 && (!$val || $v2 > $val)) $val = $v2;
+        } catch (Throwable $e) {}
+        return $val;
     } catch (Exception $e) {
         return null;
     }
@@ -531,6 +571,7 @@ foreach ($tenants as $tenant) {
 
     try {
         $db = getDBByName($tenant['db_name']);
+        try { $db->exec("SET time_zone = '+05:30'"); } catch (Throwable $e) {}   // NOW()/CURDATE() in Indian time, same as wa_log.php, so log times and the once-a-day guards agree
     } catch (Throwable $e) {
         echo "  ⚠️  Could not connect to this tenant's database — skipping. (" . $e->getMessage() . ")\n\n";
         $tenantsSkipped++;
