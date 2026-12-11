@@ -1493,6 +1493,24 @@ select { cursor: pointer; }
 .stab-pane { display: none; }
 .stab-pane.active { display: block; }
 
+/* ── Settings sub-tabs (Company tab split into short sections) ── */
+.ssub-bar { display:flex; gap:8px; margin:-6px 0 16px; flex-wrap:wrap; }
+.ssub-btn { display:inline-flex; align-items:center; gap:7px; padding:7px 14px; border-radius:20px; border:1px solid var(--border);
+  background:var(--card); color:var(--muted); font-size:12.5px; font-weight:600; cursor:pointer; transition:.15s; }
+.ssub-btn:hover { color:var(--text); border-color:var(--teal); }
+.ssub-btn.active { background:var(--teal); border-color:var(--teal); color:#fff; }
+.ssub-btn i { font-size:12px; }
+.ssub-pane { display:none; }
+.ssub-pane.active { display:block; }
+.settings-block { padding:18px 20px; margin-bottom:14px; }
+.sb-title { margin-bottom:14px; padding-bottom:10px; }
+.stab-footer { box-shadow:0 -6px 14px -10px rgba(0,0,0,.25); padding:10px 0; margin-top:16px; }
+@media (max-width: 640px) {
+  .ssub-btn { flex:1 1 auto; justify-content:center; }
+  .settings-block { padding:14px; }
+  .settings-wrap .form-grid.g2, .settings-wrap .form-grid.g3 { grid-template-columns:1fr; }
+}
+
 /* ── Settings sticky footer ── */
 .stab-footer {
   position: sticky; bottom: 0; z-index: 10;
@@ -7594,6 +7612,12 @@ View Invoice: {{6}}</pre></details>
 
         <!-- ══ TAB: COMPANY ══ -->
         <div id="stab-company" class="stab-pane active">
+          <div class="ssub-bar">
+            <button type="button" class="ssub-btn active" onclick="settingsSub('profile',this)"><i class="fas fa-building"></i> Company Profile</button>
+            <button type="button" class="ssub-btn" onclick="settingsSub('signatures',this)"><i class="fas fa-signature"></i> Signatures</button>
+            <button type="button" class="ssub-btn" onclick="settingsSub('dates',this)"><i class="fas fa-calendar-days"></i> Date &amp; Sessions</button>
+          </div>
+          <div class="ssub-pane active" id="ssub-profile">
           <div class="settings-block">
             <div class="sb-title"><i class="fas fa-building" style="color:var(--teal)"></i> Company Profile</div>
             <div class="form-grid g2">
@@ -7669,6 +7693,8 @@ View Invoice: {{6}}</pre></details>
             </div>
           </div>
 
+          </div><!-- /ssub-profile -->
+          <div class="ssub-pane" id="ssub-signatures">
           <div class="settings-block">
             <div class="sb-title"><i class="fas fa-signature" style="color:var(--teal)"></i> Document Signatures</div>
             <p style="font-size:11.5px;color:var(--muted);margin:-4px 0 12px">Up to 3 signatures can appear on your printed documents. Upload an image and name for each, then choose which document types show which signature below.</p>
@@ -7727,6 +7753,8 @@ View Invoice: {{6}}</pre></details>
             </div>
           </div>
 
+          </div><!-- /ssub-signatures -->
+          <div class="ssub-pane" id="ssub-dates">
           <?php if ($canEditGlobalDateRange): ?>
           <div class="settings-block">
             <div class="sb-title"><i class="fas fa-calendar-days" style="color:var(--teal)"></i> Global Date Range Filter</div>
@@ -7815,6 +7843,7 @@ View Invoice: {{6}}</pre></details>
           </div>
           <?php endif; ?>
           <?php endif; // businessType !== 'service' ?>
+          </div><!-- /ssub-dates -->
 
           <div class="stab-footer">
             <button class="btn btn-primary" onclick="saveCompanySettings()"><i class="fas fa-save"></i> Save Company Settings</button>
@@ -31679,6 +31708,14 @@ window.saveProfilePassword = async function() {
 };
 
 // ── Settings Tab ───────────────────────────────────────────────
+window.settingsSub = function(name, btn) {
+  document.querySelectorAll('#stab-company .ssub-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('#stab-company .ssub-btn').forEach(b => b.classList.remove('active'));
+  const pane = document.getElementById('ssub-' + name);
+  if (pane) pane.classList.add('active');
+  if (btn) btn.classList.add('active');
+};
+
 window.settingsTab = function(name, btn) {
   if (name === 'productform') {
     loadProductFormConfig();
