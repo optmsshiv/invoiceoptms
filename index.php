@@ -1509,6 +1509,10 @@ select { cursor: pointer; }
 .stab-footer { box-shadow:0 -6px 14px -10px rgba(0,0,0,.25); padding:10px 0; margin-top:16px; }
 
 
+/* Sales entry: hide GST % (col 14) and Tax Amount (col 15) when 'Charge GST on Sales' is No */
+#sn-items-table.sn-nogst th:nth-child(14), #sn-items-table.sn-nogst td:nth-child(14),
+#sn-items-table.sn-nogst th:nth-child(15), #sn-items-table.sn-nogst td:nth-child(15),
+#sn-items-table.sn-nogst colgroup col:nth-child(14), #sn-items-table.sn-nogst colgroup col:nth-child(15) { display:none; }
 /* ── Product Form settings ── */
 .pf-hint { font-size:12px; color:var(--muted); margin:0 0 14px; }
 .pf-toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:4px; }
@@ -7927,6 +7931,13 @@ View Invoice: {{6}}</pre></details>
                   <option value="18" selected>18%</option><option value="28">28%</option>
                 </select>
               </div>
+              <div class="field"><label>Charge GST on Sales</label>
+                <select id="sd-sale-gst">
+                  <option value="1">Yes — show GST % and tax on Sales</option>
+                  <option value="0">No — hide GST on Sales (no tax added)</option>
+                </select>
+                <div style="font-size:10.5px;color:var(--muted);margin-top:4px">Controls the Sales entry page: the GST % and Tax Amount columns and the CGST / SGST / IGST lines.</div>
+              </div>
               <div class="field"><label>Payment Due (days)</label>
                 <input type="number" id="sd-due" value="<?= htmlspecialchars($dueDays ?: '15') ?>" min="1" max="365" oninput="STATE.settings.dueDays = parseInt(this.value) || 15;">
               </div>
@@ -9883,6 +9894,7 @@ const STATE = {
     waToken:         <?= json_encode($settings['wa_token'] ?? '') ?>,
     waPid:           <?= json_encode($settings['wa_pid']   ?? '') ?>,
     activeTemplate:  <?= json_encode($activeTemplate ?: '2') ?>,
+    saleGstEnabled:  <?= json_encode(($settings['sale_gst_enabled'] ?? '1') !== '0') ?>,
     defaultGST:      <?= json_encode($defaultGst !== '' ? (float)$defaultGst : 18) ?>,   // 0 is a real value — must not become 18
     dueDays:         <?= json_encode((int)($dueDays ?: 15)) ?>,
     businessType:    <?= json_encode($businessType) ?>
@@ -24779,7 +24791,9 @@ let snAdditionSeq = 1;
 let snItemSeq = 1;
 
 // New sale row starts at the GST % chosen in Settings → Invoice Defaults (0 is a valid choice)
+function snGstOn() { return !(STATE.settings && STATE.settings.saleGstEnabled === false); }
 function snDefaultGst() {
+  if (!snGstOn()) return 0;                       // "Charge GST on Sales" = No
   const g = parseFloat(STATE.settings && STATE.settings.defaultGST);
   return isNaN(g) ? 0 : g;
 }
@@ -25171,7 +25185,7 @@ function snAvailableStock(productId) {
 function snCalcRow(it) {
   const qty  = parseFloat(it.qty)  || 0;
   const rate = parseFloat(it.rate) || 0;
-  const gst  = parseFloat(it.gst_pct) || 0;
+  const gst  = snGstOn() ? (parseFloat(it.gst_pct) || 0) : 0;
   // Discount is header-level (Trade/Cash Discount) not per-row
   const lineSubtotal = +(qty * rate).toFixed(2);
   const taxAmount    = +(lineSubtotal * gst / 100).toFixed(2);
@@ -25182,6 +25196,7 @@ function snCalcRow(it) {
 function renderSNItemsTable() {
   const tbody = document.getElementById('sn-items-tbody');
   if (!tbody) return;
+  document.getElementById('sn-items-table')?.classList.toggle('sn-nogst', !snGstOn());
   tbody.innerHTML = SN.items.map((it, idx) => {
     const c = snCalcRow(it);
     const prod = STATE.products.find(p => String(p.id) === String(it.product_id));
@@ -25256,7 +25271,7 @@ function onSNProductChange(id, productId) {
       const sessionRate = getSessionPrice(p, 'sale_rate');
       it.rate = sessionRate !== null ? sessionRate : (parseFloat(p.sale_rate || p.rate) || it.rate);
       // The product's own GST wins; only if it has none saved, fall back to the Settings default
-      it.gst_pct = (p.gst !== undefined && p.gst !== null && p.gst !== '') ? p.gst : snDefaultGst();
+      it.gst_pct = !snGstOn() ? 0 : ((p.gst !== undefined && p.gst !== null && p.gst !== '') ? p.gst : snDefaultGst());
       it.variety_grade = p.variety || it.variety_grade;
     }
     _snLoadBatchesForProduct(productId); // async — re-renders once fetched
@@ -25403,9 +25418,10 @@ function calcSaleNewTotals() {
 
   const totalTax = subtotal > 0 ? +(itemsTax * (taxable / subtotal)).toFixed(2) : 0;
   const isInterstate = document.getElementById('sn-salestype').value !== 'Local Sales';
-  document.getElementById('sn-cgst-row').style.display = isInterstate ? 'none' : 'flex';
-  document.getElementById('sn-sgst-row').style.display = isInterstate ? 'none' : 'flex';
-  document.getElementById('sn-igst-row').style.display = isInterstate ? 'flex' : 'none';
+  const _gOn = snGstOn();
+  document.getElementById('sn-cgst-row').style.display = (!_gOn || isInterstate) ? 'none' : 'flex';
+  document.getElementById('sn-sgst-row').style.display = (!_gOn || isInterstate) ? 'none' : 'flex';
+  document.getElementById('sn-igst-row').style.display = (!_gOn || !isInterstate) ? 'none' : 'flex';
   const cgst = isInterstate ? 0 : +(totalTax/2).toFixed(2);
   const sgst = isInterstate ? 0 : +(totalTax/2).toFixed(2);
   const igst = isInterstate ? totalTax : 0;
@@ -25706,7 +25722,7 @@ async function saveSaleEntry(mode, btnEl) {
       product_id: it.product_id || null, description: it.description, variety_grade: it.variety_grade,
       batch_no: it.batch_no, moisture_pct: (it.moisture_pct === '' || it.moisture_pct === null || it.moisture_pct === undefined) ? null : parseFloat(it.moisture_pct),
       warehouse: it.warehouse, qty: parseFloat(it.qty)||0, unit: it.unit,
-      rate: parseFloat(it.rate)||0, discount_pct: parseFloat(it.discount_pct)||0, gst_pct: parseFloat(it.gst_pct)||0,
+      rate: parseFloat(it.rate)||0, discount_pct: parseFloat(it.discount_pct)||0, gst_pct: snGstOn() ? (parseFloat(it.gst_pct)||0) : 0,
       kanta_data: (it.kanta && it.kanta.billable > 0) ? JSON.stringify(it.kanta) : null,
       bags: parseInt(it.bags)||0,
     })),
@@ -30913,6 +30929,7 @@ document.addEventListener('click', e => closeAllDropdowns(e));
   STATE.settings.signature = s.company_sign    || '';
   STATE.settings.activeTemplate = s.active_template || '2';
   STATE.settings.defaultGST     = (s.default_gst !== undefined && s.default_gst !== null && s.default_gst !== '') ? parseInt(s.default_gst) : 18;
+  STATE.settings.saleGstEnabled = String(s.sale_gst_enabled ?? '1') !== '0';
   STATE.settings.dueDays        = parseInt(s.due_days) || 15;
   // Apply WA settings from PHP-rendered SERVER.wa (guaranteed accurate)
   if (SERVER.wa) {
@@ -31118,6 +31135,7 @@ async function loadAllData() {
       STATE.settings.signature = s.company_sign    || '';
       STATE.settings.activeTemplate = s.active_template || '2';
       STATE.settings.defaultGST     = (s.default_gst !== undefined && s.default_gst !== '') ? parseInt(s.default_gst) : 18;
+      STATE.settings.saleGstEnabled = String(s.sale_gst_enabled ?? '1') !== '0';
       STATE.settings.dueDays        = parseInt(s.due_days)||15;
       STATE.settings.defaultBank    = s.company_bank  || '';
       STATE.settings.defaultNotes   = s.default_notes || '';
@@ -31442,6 +31460,7 @@ function renderNotifications() {
 window.saveInvoiceDefaults = async function() {
   const payload = {
     default_gst:     document.getElementById('sd-gst')?.value ?? '0',
+    sale_gst_enabled: document.getElementById('sd-sale-gst')?.value ?? '1',
     due_days:        document.getElementById('sd-due')?.value     || '15',
     active_template: document.getElementById('sd-tpl')?.value     || '2',
     invoice_prefix:  document.getElementById('sd-prefix')?.value  || STATE.settings.prefix || 'OT-',
@@ -31454,6 +31473,7 @@ window.saveInvoiceDefaults = async function() {
   };
   // Also update STATE
   STATE.settings.defaultGST     = parseInt(payload.default_gst ?? '0');
+  STATE.settings.saleGstEnabled = String(payload.sale_gst_enabled) !== '0';
   STATE.settings.dueDays        = parseInt(payload.due_days);
   STATE.settings.activeTemplate = payload.active_template || STATE.settings.activeTemplate || '2';
   STATE.settings.activeTemplate = payload.active_template || STATE.settings.activeTemplate || '2';
@@ -31731,6 +31751,7 @@ function populateSettingsForm() {
     if (id==='sd-tpl')      e.value = String(s.activeTemplate||'2');
     if (id==='sd-currency') e.value = s.currency || '₹';
   });
+  { const _sg = document.getElementById('sd-sale-gst'); if (_sg) _sg.value = (s.saleGstEnabled === false) ? '0' : '1'; }
 }
 
 
