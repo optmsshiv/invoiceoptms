@@ -1459,6 +1459,8 @@ select { cursor: pointer; }
    SETTINGS
 ══════════════════════════════════════════ */
 .settings-wrap { max-width: 900px; }
+/* Settings page uses the full page width (capped so fields don't stretch on very wide monitors) */
+#page-settings .settings-wrap { max-width: 1320px; width: 100%; }
 .settings-block {
   background: var(--card); border-radius: var(--r); padding: 22px;
   border: 1px solid var(--border); box-shadow: var(--shadow); margin-bottom: 18px;
