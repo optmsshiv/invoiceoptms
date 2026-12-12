@@ -9883,7 +9883,7 @@ const STATE = {
     waToken:         <?= json_encode($settings['wa_token'] ?? '') ?>,
     waPid:           <?= json_encode($settings['wa_pid']   ?? '') ?>,
     activeTemplate:  <?= json_encode($activeTemplate ?: '2') ?>,
-    defaultGST:      <?= json_encode((float)($defaultGst ?: 18)) ?>,
+    defaultGST:      <?= json_encode($defaultGst !== '' ? (float)$defaultGst : 18) ?>,   // 0 is a real value — must not become 18
     dueDays:         <?= json_encode((int)($dueDays ?: 15)) ?>,
     businessType:    <?= json_encode($businessType) ?>
   },
@@ -19968,7 +19968,7 @@ function goToNewProductPage() {
   document.getElementById('pp-purchaserate').value = 0;
   document.getElementById('pp-salerate').value = 0;
   document.getElementById('pp-mrp').value = 0;
-  document.getElementById('pp-gst').value = '18';
+  { const _g = document.getElementById('pp-gst'); const _d = String(snDefaultGst()); _g.value = _d; if (_g.value !== _d) _g.value = '0'; }   // new product: Settings default GST, not a fixed 18
   document.getElementById('pp-taxtype').value = 'Intra-State (CGST+SGST)';
   document.getElementById('pp-openingstock').value = 0;
   document.getElementById('pp-reorderlevel').value = 0;
@@ -20032,7 +20032,7 @@ function editProductRich(id) {
   set('pp-color', p.color); set('pp-aroma', p.aroma); set('pp-shapesize', p.shape_size);
   set('pp-packingtype', p.packing_type || 'PP Bag'); set('pp-packingsize', p.packing_size);
   set('pp-purchaserate', p.purchase_rate || 0); set('pp-salerate', p.sale_rate || 0); set('pp-mrp', p.mrp || 0);
-  set('pp-gst', p.gst ?? 18); set('pp-taxtype', p.tax_type || 'Intra-State (CGST+SGST)');
+  set('pp-gst', p.gst ?? snDefaultGst()); set('pp-taxtype', p.tax_type || 'Intra-State (CGST+SGST)');
   set('pp-openingstock', p.opening_stock || 0); set('pp-reorderlevel', p.reorder_level || 0);
   set('pp-maxstock', p.max_stock || 0); set('pp-warehouse', p.default_warehouse || 'Main Warehouse');
   document.getElementById('pp-trackbatch').classList.toggle('on', !!parseInt(p.track_batch));
@@ -24778,9 +24778,14 @@ let snDeductionSeq = 1;
 let snAdditionSeq = 1;
 let snItemSeq = 1;
 
+// New sale row starts at the GST % chosen in Settings → Invoice Defaults (0 is a valid choice)
+function snDefaultGst() {
+  const g = parseFloat(STATE.settings && STATE.settings.defaultGST);
+  return isNaN(g) ? 0 : g;
+}
 function snEmptyItem() {
   return { id: snItemSeq++, product_id: '', description: '', variety_grade: '', batch_no: '', moisture_pct: null,
-    warehouse: 'Main Warehouse', qty: 0, unit: 'Kg', rate: 0, discount_pct: 0, gst_pct: 18, bags: 0,
+    warehouse: 'Main Warehouse', qty: 0, unit: 'Kg', rate: 0, discount_pct: 0, gst_pct: snDefaultGst(), bags: 0,
     kanta: { gross: 0, tare: 0, net: 0, dhalta: 0, billable: 0, slip: '' } };
 }
 
@@ -25250,7 +25255,8 @@ function onSNProductChange(id, productId) {
       it.description = p.name;
       const sessionRate = getSessionPrice(p, 'sale_rate');
       it.rate = sessionRate !== null ? sessionRate : (parseFloat(p.sale_rate || p.rate) || it.rate);
-      it.gst_pct = p.gst !== undefined ? p.gst : it.gst_pct;
+      // The product's own GST wins; only if it has none saved, fall back to the Settings default
+      it.gst_pct = (p.gst !== undefined && p.gst !== null && p.gst !== '') ? p.gst : snDefaultGst();
       it.variety_grade = p.variety || it.variety_grade;
     }
     _snLoadBatchesForProduct(productId); // async — re-renders once fetched
