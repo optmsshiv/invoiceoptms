@@ -1505,6 +1505,22 @@ select { cursor: pointer; }
 .settings-block { padding:18px 20px; margin-bottom:14px; }
 .sb-title { margin-bottom:14px; padding-bottom:10px; }
 .stab-footer { box-shadow:0 -6px 14px -10px rgba(0,0,0,.25); padding:10px 0; margin-top:16px; }
+
+/* ── Company Profile: grouped fields (4 short columns, long fields wider) ── */
+.pgrid { display:grid; gap:12px 14px; margin-bottom:6px; }
+.pgrid .field { margin-bottom:0; min-width:0; }
+.pgrid + .pgrid { margin-top:12px; }
+.pgrid.pg4 { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.pgrid.pg2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.pgrid .s2 { grid-column:span 2; }
+.pgrid .s4 { grid-column:1 / -1; }
+.sb-sub { display:flex; align-items:center; gap:7px; margin:20px 0 10px; font-size:11px; font-weight:700; letter-spacing:.06em;
+  text-transform:uppercase; color:var(--muted); }
+.sb-sub:first-of-type { margin-top:2px; }
+.sb-sub i { color:var(--teal); font-size:12px; }
+.sb-sub::after { content:''; flex:1; height:1px; background:var(--border); }
+@media (max-width: 900px) { .pgrid.pg4 { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width: 640px) { .pgrid.pg2 { grid-template-columns:1fr; } .pgrid.pg4 { gap:10px; } }
 @media (max-width: 640px) {
   .ssub-btn { flex:1 1 auto; justify-content:center; }
   .settings-block { padding:14px; }
@@ -7620,8 +7636,13 @@ View Invoice: {{6}}</pre></details>
           <div class="ssub-pane active" id="ssub-profile">
           <div class="settings-block">
             <div class="sb-title"><i class="fas fa-building" style="color:var(--teal)"></i> Company Profile</div>
-            <div class="form-grid g2">
-              <div class="field"><label>Company Name</label><input id="sc-name" value="<?= htmlspecialchars($companyName) ?>"></div>
+            <div class="sb-sub"><i class="fas fa-building"></i> Business</div>
+            <div class="pgrid pg4">
+              <div class="field s2"><label>Company Name</label><input id="sc-name" value="<?= htmlspecialchars($companyName) ?>"></div>
+              <div class="field s2"><label>Tagline <span style="font-size:10px;color:var(--muted)">(shown under company name on PDFs)</span></label><input id="sc-tagline" placeholder="e.g. Premium Agricultural Global Trade" value="<?= htmlspecialchars($companyTagline) ?>"></div>
+            </div>
+            <div class="sb-sub"><i class="fas fa-id-card"></i> Tax &amp; Licences</div>
+            <div class="pgrid pg4">
               <div class="field"><label>GST Number</label><input id="sc-gst" value="<?= htmlspecialchars($companyGst) ?>"></div>
               <div class="field"><label>PAN</label><input id="sc-pan" placeholder="AAAAA0000A" value="<?= htmlspecialchars($companyPan) ?>"></div>
               <div class="field"><label>IEC Number</label><input id="sc-iec" placeholder="Import Export Code" value="<?= htmlspecialchars($companyIec) ?>"></div>
@@ -7629,12 +7650,20 @@ View Invoice: {{6}}</pre></details>
               <div class="field"><label>APEDA RCMC</label><input id="sc-apeda" placeholder="APEDA RCMC No." value="<?= htmlspecialchars($companyApeda) ?>"></div>
               <div class="field"><label>CIN</label><input id="sc-cin" placeholder="Corporate Identification No." value="<?= htmlspecialchars($companyCin) ?>"></div>
               <div class="field"><label>MSME / Udyam No.</label><input id="sc-msme" placeholder="UDYAM-XX-00-0000000" value="<?= htmlspecialchars($companyMsme) ?>"></div>
-              <div class="field"><label>Tagline <span style="font-size:10px;color:var(--muted)">(shown under company name on PDFs)</span></label><input id="sc-tagline" placeholder="e.g. Premium Agricultural Global Trade" value="<?= htmlspecialchars($companyTagline) ?>"></div>
               <div class="field"><label>ISO 22000 Certificate No.</label><input id="sc-iso" placeholder="ISO 22000 certificate number" value="<?= htmlspecialchars($companyIso) ?>"></div>
+            </div>
+            <div class="sb-sub"><i class="fas fa-address-book"></i> Contact</div>
+            <div class="pgrid pg2">
               <div class="field"><label>Phone</label><input id="sc-phone" value="<?= htmlspecialchars($companyPhone) ?>"></div>
               <div class="field"><label>Email</label><input id="sc-email" value="<?= htmlspecialchars($companyEmail) ?>"></div>
               <div class="field"><label>Website</label><input id="sc-web" value="<?= htmlspecialchars($companyWebsite) ?>"></div>
               <div class="field"><label>UPI ID</label><input id="sc-upi" value="<?= htmlspecialchars($companyUpi) ?>"></div>
+            </div>
+            <div class="pgrid pg2">
+              <div class="field s4"><label>Address</label><textarea id="sc-addr"><?= htmlspecialchars($companyAddress) ?></textarea></div>
+            </div>
+            <div class="sb-sub"><i class="fas fa-sliders"></i> Defaults</div>
+            <div class="pgrid pg4">
               <div class="field"><label>Default Currency</label>
                 <select id="sc-cur"><option value="₹"<?= ($defaultCurrency==="₹")?" selected":"" ?>>INR (₹)</option><option value="$"<?= ($defaultCurrency==="$")?" selected":"" ?>>USD ($)</option></select>
               </div>
@@ -7648,25 +7677,27 @@ View Invoice: {{6}}</pre></details>
                   <option value="both" <?= $businessType==='both'?'selected':'' ?>>Both / Mixed</option>
                 </select>
               </div>
-              <div class="field">
+              <div class="field s2">
                 <label>Dhalta % Column <span style="font-size:10px;color:var(--muted);text-transform:none;font-weight:400">(purchase items table &amp; local voucher)</span></label>
                 <select id="sc-show-dhaltapct">
                   <option value="1" <?= $showDhaltaPct!=='0'?'selected':'' ?>>Show Dhalta %</option>
                   <option value="0" <?= $showDhaltaPct==='0'?'selected':'' ?>>Hide Dhalta %</option>
                 </select>
               </div>
-              <div class="field">
+              <div class="field s2">
                 <label>Additions <span style="font-size:10px;color:var(--muted);text-transform:none;font-weight:400">(Purchase &amp; Sale forms — mirror of Deductions)</span></label>
                 <select id="sc-show-additions">
                   <option value="0" <?= $showAdditions!=='1'?'selected':'' ?>>Hide Additions</option>
                   <option value="1" <?= $showAdditions==='1'?'selected':'' ?>>Show Additions</option>
                 </select>
               </div>
-              <div class="field g-full"><label>Address</label><textarea id="sc-addr"><?= htmlspecialchars($companyAddress) ?></textarea></div>
-              <div class="field g-full"><label>Default Bank Account Details <span style="font-size:10px;color:var(--muted)">(pre-fills in new invoices)</span></label>
+            </div>
+            <div class="sb-sub"><i class="fas fa-stamp"></i> Branding &amp; Bank</div>
+            <div class="pgrid pg4">
+              <div class="field s4"><label>Default Bank Account Details <span style="font-size:10px;color:var(--muted)">(pre-fills in new invoices)</span></label>
                 <textarea id="sc-bank" style="min-height:80px" placeholder="Bank: SBI | A/C: XXXXXXXXX | IFSC: SBIN0001234 | Name: Your Company | UPI: yourname@upi"><?= htmlspecialchars($companyBank) ?></textarea>
               </div>
-              <div class="field">
+              <div class="field s2">
                 <label>Company Logo</label>
                 <div style="display:flex;gap:6px;align-items:stretch">
                   <input id="sc-logo" placeholder="https://… or upload →" oninput="livePreview()" style="flex:1;min-width:0">
@@ -7677,7 +7708,7 @@ View Invoice: {{6}}</pre></details>
                 </div>
                 <div id="sc-logo-preview" style="margin-top:8px;min-height:0"></div>
               </div>
-              <div class="field">
+              <div class="field s2">
                 <label>Authorised Signature</label>
                 <div style="display:flex;gap:6px;align-items:stretch">
                   <input id="sc-sign" placeholder="https://… or upload →" style="flex:1;min-width:0">
