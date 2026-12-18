@@ -20208,6 +20208,8 @@ async function saveProductEntry(mode, btnEl) {
 }
 
 function _showAddProductRow(prefill) {
+  // GST % preselected in the inline add row: the product being cloned, else the Settings default (not a fixed 18)
+  const _pg = (prefill && prefill.gst !== undefined && prefill.gst !== null && prefill.gst !== '') ? Number(prefill.gst) : snDefaultGst();
   const tbody = document.getElementById('productsTbody');
   document.getElementById('add-product-row')?.remove();
   QUICK_PRODUCT_KEY = crypto.randomUUID();
@@ -20222,7 +20224,7 @@ function _showAddProductRow(prefill) {
     <td><input id="np-hsn" class="table-search" style="width:80px" placeholder="HSN" value="${prefill?escHtml(prefill.hsn):'998314'}" list="hsn-suggestions"></td>
     <td>
       <select id="np-gst" class="table-filter">
-        <option value="0" ${prefill&&prefill.gst==0?'selected':''}>0%</option><option value="5" ${prefill&&prefill.gst==5?'selected':''}>5%</option><option value="12" ${prefill&&prefill.gst==12?'selected':''}>12%</option><option value="18" ${!prefill||prefill.gst==18?'selected':''}>18%</option><option value="28" ${prefill&&prefill.gst==28?'selected':''}>28%</option>
+        <option value="0" ${_pg==0?'selected':''}>0%</option><option value="5" ${_pg==5?'selected':''}>5%</option><option value="12" ${_pg==12?'selected':''}>12%</option><option value="18" ${_pg==18?'selected':''}>18%</option><option value="28" ${_pg==28?'selected':''}>28%</option>
       </select>%
     </td>
     <td class="col-unit-type">
@@ -20280,7 +20282,7 @@ async function saveNewProduct() {
   const payload = { name:n, category:document.getElementById('np-cat')?.value||'Other',
     rate:parseFloat(document.getElementById('np-rate')?.value)||0,
     hsn:document.getElementById('np-hsn')?.value||'998314',
-    gst:(document.getElementById('np-gst')?.value!==undefined&&document.getElementById('np-gst')?.value!==''?parseInt(document.getElementById('np-gst').value):18),
+    gst:(document.getElementById('np-gst')?.value!==undefined&&document.getElementById('np-gst')?.value!==''?parseInt(document.getElementById('np-gst').value):snDefaultGst()),
     unit_family: document.getElementById('np-unitfam')?.value || 'count',
     service_cycle: document.getElementById('np-cycle')?.value || '',
     client_request_id: QUICK_PRODUCT_KEY };

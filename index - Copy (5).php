@@ -1508,6 +1508,43 @@ select { cursor: pointer; }
 .sb-title { margin-bottom:14px; padding-bottom:10px; }
 .stab-footer { box-shadow:0 -6px 14px -10px rgba(0,0,0,.25); padding:10px 0; margin-top:16px; }
 
+
+/* Sales entry: hide GST % (col 14) and Tax Amount (col 15) when 'Charge GST on Sales' is No */
+#sn-items-table.sn-nogst th:nth-child(14), #sn-items-table.sn-nogst td:nth-child(14),
+#sn-items-table.sn-nogst th:nth-child(15), #sn-items-table.sn-nogst td:nth-child(15),
+#sn-items-table.sn-nogst colgroup col:nth-child(14), #sn-items-table.sn-nogst colgroup col:nth-child(15) { display:none; }
+/* ── Product Form settings ── */
+.pf-hint { font-size:12px; color:var(--muted); margin:0 0 14px; }
+.pf-toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:4px; }
+.pf-tb-label { font-size:12px; font-weight:700; color:var(--muted); }
+.pf-toolbar .btn { font-size:12px; padding:6px 12px; }
+.pf-search { flex:1; min-width:180px; max-width:300px; margin-left:auto; padding:8px 12px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:var(--card); color:var(--text); }
+.pf-sec { display:flex; align-items:center; gap:8px; margin:18px 0 8px; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--teal); }
+.pf-sec::after { content:''; flex:1; height:1px; background:var(--border); }
+.pf-sec .pf-cnt { font-weight:600; color:var(--muted); letter-spacing:0; text-transform:none; font-size:11.5px; }
+.pf-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(255px,1fr)); gap:8px; }
+.pf-row { display:flex; align-items:center; gap:10px; padding:8px 10px; background:var(--bg); border:1px solid var(--border); border-radius:8px; }
+.pf-row input { flex:1; min-width:0; width:auto; border:none; background:transparent; font-size:12.5px; outline:none; padding:0; }
+.pf-req { font-size:10px; font-weight:700; color:var(--teal); background:rgba(0,137,123,.12); border-radius:10px; padding:2px 7px; white-space:nowrap; }
+.pf-footer { position:sticky; bottom:0; z-index:5; background:var(--card); border-top:1px solid var(--border); padding:10px 0; margin-top:14px;
+  display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 -6px 14px -10px rgba(0,0,0,.25); }
+.pf-summary { font-size:12.5px; color:var(--muted); }
+.pf-two { display:grid; grid-template-columns:240px minmax(0,1fr); gap:20px; align-items:start; }
+.pf-dd-list { display:flex; flex-direction:column; gap:4px; }
+.pf-dd-item { display:flex; justify-content:space-between; align-items:center; padding:9px 12px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer; color:var(--muted); border:0; background:transparent; text-align:left; }
+.pf-dd-item:hover { background:var(--bg); color:var(--text); }
+.pf-dd-item.active { background:rgba(0,137,123,.12); color:var(--teal); }
+.pf-dd-item span { font-weight:500; font-size:11.5px; }
+.pf-chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.pf-chip { display:inline-flex; align-items:center; gap:4px; padding:3px 4px 3px 12px; border:1px solid var(--border); background:var(--bg); border-radius:20px; }
+.pf-chip input { border:none; background:transparent; font-size:12.5px; outline:none; padding:2px 0; width:auto; min-width:30px; color:var(--text); }
+.pf-chip button { width:20px; height:20px; border-radius:50%; border:0; background:var(--border); color:var(--muted); cursor:pointer; font-size:11px; line-height:1; }
+.pf-chip button:hover { background:#E53935; color:#fff; }
+.pf-add { display:flex; gap:8px; max-width:440px; }
+.pf-add input { flex:1; }
+.pf-empty { font-size:12.5px; color:var(--muted); padding:10px 0; }
+@media (max-width: 900px) { .pf-two { grid-template-columns:1fr; } .pf-dd-list { flex-direction:row; flex-wrap:wrap; } }
+@media (max-width: 600px) { .pf-search { max-width:none; margin-left:0; } }
 /* ── Company Profile: grouped fields (4 short columns, long fields wider) ── */
 .pgrid { display:grid; gap:12px 14px; margin-bottom:6px; }
 .pgrid .field { margin-bottom:0; min-width:0; }
@@ -7894,6 +7931,13 @@ View Invoice: {{6}}</pre></details>
                   <option value="18" selected>18%</option><option value="28">28%</option>
                 </select>
               </div>
+              <div class="field"><label>Charge GST on Sales</label>
+                <select id="sd-sale-gst">
+                  <option value="1">Yes — show GST % and tax on Sales</option>
+                  <option value="0">No — hide GST on Sales (no tax added)</option>
+                </select>
+                <div style="font-size:10.5px;color:var(--muted);margin-top:4px">Controls the Sales entry page: the GST % and Tax Amount columns and the CGST / SGST / IGST lines.</div>
+              </div>
               <div class="field"><label>Payment Due (days)</label>
                 <input type="number" id="sd-due" value="<?= htmlspecialchars($dueDays ?: '15') ?>" min="1" max="365" oninput="STATE.settings.dueDays = parseInt(this.value) || 15;">
               </div>
@@ -7962,35 +8006,39 @@ View Invoice: {{6}}</pre></details>
         <?php if ($businessType !== 'service'): ?>
         <!-- ══ TAB: PRODUCT FORM ══ -->
         <div id="stab-productform" class="stab-pane">
-          <div class="settings-block">
-            <div class="sb-title"><i class="fas fa-table-columns" style="color:var(--teal)"></i> Product Form Builder</div>
-            <p style="font-size:12px;color:var(--muted);margin-bottom:14px">
-              Control which fields appear in the Add/Edit Product form. Toggle fields on or off and rename labels to suit your business.
-              Changes apply immediately — no page reload needed.
-            </p>
-            <!-- Preset buttons -->
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
-              <span style="font-size:12px;font-weight:700;color:var(--muted);align-self:center">Presets:</span>
-              <button class="btn btn-outline pf-preset-btn" data-preset="agri" style="font-size:12px" onclick="applyProductFormPreset('agri')"><i class="fas fa-seedling"></i> Agri Commodity</button>
-              <button class="btn btn-outline pf-preset-btn" data-preset="kirana" style="font-size:12px" onclick="applyProductFormPreset('kirana')"><i class="fas fa-store"></i> Kirana Wholesale</button>
-              <button class="btn btn-outline pf-preset-btn" data-preset="service" style="font-size:12px" onclick="applyProductFormPreset('service')"><i class="fas fa-briefcase"></i> Service</button>
-              <button class="btn btn-outline pf-preset-btn" data-preset="all" style="font-size:12px" onclick="applyProductFormPreset('all')"><i class="fas fa-list"></i> Show All</button>
-            </div>
-            <!-- Field list -->
-            <div id="pf-field-list" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
-            <div style="margin-top:16px;display:flex;gap:10px">
-              <button class="btn btn-primary" onclick="saveProductFormConfig()"><i class="fas fa-save"></i> Save Form Config</button>
+          <div class="ssub-bar">
+            <button type="button" class="ssub-btn active" onclick="settingsPfSub('fields',this)"><i class="fas fa-table-columns"></i> Form Fields</button>
+            <button type="button" class="ssub-btn" onclick="settingsPfSub('drop',this)"><i class="fas fa-list-ul"></i> Dropdown Options</button>
+            <button type="button" class="ssub-btn" onclick="settingsPfSub('sup',this)"><i class="fas fa-truck-field"></i> Supplier Types</button>
+          </div>
+
+          <!-- Form Fields -->
+          <div class="ssub-pane active" id="pfsub-fields">
+            <div class="settings-block">
+              <div class="sb-title"><i class="fas fa-table-columns" style="color:var(--teal)"></i> Product Form Builder</div>
+              <p class="pf-hint">Choose which fields appear in the Add / Edit Product form and rename their labels. Required fields are always shown. Changes apply as soon as you save.</p>
+              <div class="pf-toolbar">
+                <span class="pf-tb-label">Presets</span>
+                <button class="btn btn-outline pf-preset-btn" data-preset="agri" onclick="applyProductFormPreset('agri')"><i class="fas fa-seedling"></i> Agri Commodity</button>
+                <button class="btn btn-outline pf-preset-btn" data-preset="kirana" onclick="applyProductFormPreset('kirana')"><i class="fas fa-store"></i> Kirana Wholesale</button>
+                <button class="btn btn-outline pf-preset-btn" data-preset="service" onclick="applyProductFormPreset('service')"><i class="fas fa-briefcase"></i> Service</button>
+                <button class="btn btn-outline pf-preset-btn" data-preset="all" onclick="applyProductFormPreset('all')"><i class="fas fa-list"></i> Show All</button>
+                <input type="search" id="pf-search" class="pf-search" placeholder="Search a field…" oninput="pfFilterFields()">
+              </div>
+              <div id="pf-field-list"></div>
+              <div class="pf-footer">
+                <span id="pf-summary" class="pf-summary"></span>
+                <button class="btn btn-primary" onclick="saveProductFormConfig()"><i class="fas fa-save"></i> Save Form Config</button>
+              </div>
             </div>
           </div>
 
-          <!-- Dropdown Manager -->
-          <div class="settings-block">
-            <div class="sb-title"><i class="fas fa-list-ul" style="color:var(--teal)"></i> Dropdown Options Manager</div>
-            <p style="font-size:12px;color:var(--muted);margin-bottom:14px">
-              Customize the options in each product field dropdown. Add, remove, or rename values.
-            </p>
-            <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
-              <select id="pf-dropdown-select" class="table-search" style="max-width:220px" onchange="renderDropdownEditor()">
+          <!-- Dropdown Options -->
+          <div class="ssub-pane" id="pfsub-drop">
+            <div class="settings-block">
+              <div class="sb-title"><i class="fas fa-list-ul" style="color:var(--teal)"></i> Dropdown Options</div>
+              <p class="pf-hint">Customise the options shown in each product dropdown. Pick a dropdown on the left, then add, rename or remove its options. Changes save automatically.</p>
+              <select id="pf-dropdown-select" style="display:none" onchange="renderDropdownEditor()">
                 <option value="category">Category</option>
                 <option value="unit">Unit</option>
                 <option value="brand">Brand</option>
@@ -7999,18 +8047,20 @@ View Invoice: {{6}}</pre></details>
                 <option value="packing_type">Packing Type</option>
                 <option value="storage_type">Storage Type</option>
               </select>
-              <span style="font-size:12px;color:var(--muted);align-self:center">Select a dropdown to edit its options</span>
+              <div class="pf-two">
+                <div id="pf-dd-list" class="pf-dd-list"></div>
+                <div id="pf-dropdown-editor"></div>
+              </div>
             </div>
-            <div id="pf-dropdown-editor" style="max-width:480px"></div>
           </div>
 
-          <!-- Supplier Types Manager -->
-          <div class="settings-block">
-            <div class="sb-title"><i class="fas fa-truck-field" style="color:var(--teal)"></i> Supplier Types Manager</div>
-            <p style="font-size:12px;color:var(--muted);margin-bottom:14px">
-              Manage the suggested Supplier Type values shown on Purchase Entry and the Supplier form. These are suggestions, not a strict list — anyone can still type a new type on the spot, and it'll show up as a suggestion for next time too.
-            </p>
-            <div id="st-types-editor" style="max-width:420px"></div>
+          <!-- Supplier Types -->
+          <div class="ssub-pane" id="pfsub-sup">
+            <div class="settings-block">
+              <div class="sb-title"><i class="fas fa-truck-field" style="color:var(--teal)"></i> Supplier Types</div>
+              <p class="pf-hint">Suggested values for Supplier Type on Purchase Entry and the Supplier form. These are suggestions, not a strict list: anyone can still type a new type on the spot. Changes save automatically.</p>
+              <div id="st-types-editor"></div>
+            </div>
           </div>
         </div>
         <?php endif; // businessType !== 'service' (Product Form tab) ?>
@@ -9844,7 +9894,8 @@ const STATE = {
     waToken:         <?= json_encode($settings['wa_token'] ?? '') ?>,
     waPid:           <?= json_encode($settings['wa_pid']   ?? '') ?>,
     activeTemplate:  <?= json_encode($activeTemplate ?: '2') ?>,
-    defaultGST:      <?= json_encode((float)($defaultGst ?: 18)) ?>,
+    saleGstEnabled:  <?= json_encode(($settings['sale_gst_enabled'] ?? '1') !== '0') ?>,
+    defaultGST:      <?= json_encode($defaultGst !== '' ? (float)$defaultGst : 18) ?>,   // 0 is a real value — must not become 18
     dueDays:         <?= json_encode((int)($dueDays ?: 15)) ?>,
     businessType:    <?= json_encode($businessType) ?>
   },
@@ -10985,18 +11036,17 @@ function renderSupplierTypesEditor() {
   const container = document.getElementById('st-types-editor');
   if (!container) return;
   container.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:10px">
-      ${SUPPLIER_TYPES.map((t,i) => `
-        <div style="display:flex;gap:6px;align-items:center">
-          <input value="${escHtml(t)}" onchange="stUpdateType(${i},this.value)"
-            style="flex:1;border:1px solid var(--border);border-radius:6px;padding:5px 9px;font-size:12.5px;background:var(--card)">
-          <button class="act-btn" style="color:#E53935" onclick="stRemoveType(${i})"><i class="fas fa-times"></i></button>
-        </div>`).join('')}
+    <div class="pf-chips">
+      ${SUPPLIER_TYPES.length ? SUPPLIER_TYPES.map((t,i) => `
+        <span class="pf-chip">
+          <input value="${escHtml(t)}" size="${_pfChipSize(t)}" oninput="this.size=_pfChipSize(this.value)" onchange="stUpdateType(${i},this.value)">
+          <button type="button" title="Remove" onclick="stRemoveType(${i})"><i class="fas fa-times"></i></button>
+        </span>`).join('') : '<span class="pf-empty">No supplier types yet — add the first one below.</span>'}
     </div>
-    <div style="display:flex;gap:6px">
-      <input id="st-new-type" placeholder="Add new supplier type…" class="table-search" style="flex:1"
+    <div class="pf-add">
+      <input id="st-new-type" placeholder="Add a supplier type…" class="table-search"
         onkeydown="if(event.key==='Enter'){event.preventDefault();stAddType();}">
-      <button class="btn btn-primary" style="padding:5px 12px;font-size:12px" onclick="stAddType()"><i class="fas fa-plus"></i> Add</button>
+      <button class="btn btn-primary" style="padding:5px 14px;font-size:12px" onclick="stAddType()"><i class="fas fa-plus"></i> Add</button>
     </div>`;
 }
 function stAddType() {
@@ -11029,6 +11079,69 @@ function _stAutoSave() {
   }, 800);
 }
 
+// ── Product Form settings: sub-sections, search, counts ─────────────
+window.settingsPfSub = function(name, btn) {
+  document.querySelectorAll('#stab-productform .ssub-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('#stab-productform .ssub-btn').forEach(b => b.classList.remove('active'));
+  const pane = document.getElementById('pfsub-' + name);
+  if (pane) pane.classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'drop') renderDropdownEditor();
+  if (name === 'sup') renderSupplierTypesEditor();
+};
+function pfFilterFields() {
+  const q = (document.getElementById('pf-search')?.value || '').trim().toLowerCase();
+  const rows = document.querySelectorAll('#pf-field-list .pf-row');
+  const secShown = {};
+  rows.forEach(r => {
+    const label = (r.querySelector('input')?.value || '').toLowerCase();
+    const id = (r.dataset.fieldId || '').toLowerCase();
+    const show = !q || label.includes(q) || id.includes(q);
+    r.style.display = show ? '' : 'none';
+    if (show) secShown[r.dataset.sec] = true;
+  });
+  document.querySelectorAll('#pf-field-list .pf-sec').forEach(h => {
+    const on = !!secShown[h.dataset.sec];
+    h.style.display = on ? '' : 'none';
+    const g = document.querySelector(`#pf-field-list [data-sec-grid="${CSS.escape(h.dataset.sec)}"]`);
+    if (g) g.style.display = on ? '' : 'none';
+  });
+  const list = document.getElementById('pf-field-list');
+  let empty = document.getElementById('pf-none');
+  if (list && !Object.keys(secShown).length) {
+    if (!empty) { empty = document.createElement('div'); empty.id = 'pf-none'; empty.className = 'pf-empty'; empty.textContent = 'No field matches your search.'; list.appendChild(empty); }
+  } else if (empty) empty.remove();
+  _pfUpdateCounts();
+}
+function _pfUpdateCounts() {
+  const bySec = {}; let total = 0, onCount = 0;
+  document.querySelectorAll('#pf-field-list .pf-row').forEach(r => {
+    const sec = r.dataset.sec; bySec[sec] = bySec[sec] || { on: 0, all: 0 };
+    const on = r.querySelector('.tog')?.classList.contains('on');
+    bySec[sec].all++; total++; if (on) { bySec[sec].on++; onCount++; }
+  });
+  document.querySelectorAll('#pf-field-list .pf-sec').forEach(h => {
+    const c = bySec[h.dataset.sec]; const el = h.querySelector('.pf-cnt');
+    if (c && el) el.textContent = c.on + ' of ' + c.all + ' shown';
+  });
+  const sum = document.getElementById('pf-summary');
+  if (sum) sum.textContent = onCount + ' of ' + total + ' fields shown in the form';
+}
+function _pfRenderDropList() {
+  const sel = document.getElementById('pf-dropdown-select'); const box = document.getElementById('pf-dd-list');
+  if (!sel || !box) return;
+  box.innerHTML = [...sel.options].map(o => {
+    const n = (o.value === 'variety' || o.value === 'grade')
+      ? (PFC.dropdowns[o.value] || []).length : (PFC.dropdowns[o.value] || []).length;
+    return `<button type="button" class="pf-dd-item ${o.value === sel.value ? 'active' : ''}" onclick="pfPickDropdown('${o.value}')">${escHtml(o.text)}<span>${n}</span></button>`;
+  }).join('');
+}
+function pfPickDropdown(k) {
+  const sel = document.getElementById('pf-dropdown-select'); if (!sel) return;
+  sel.value = k; renderDropdownEditor();
+}
+function _pfChipSize(v) { return Math.max(4, String(v).length + 1); }
+
 function renderProductFormBuilder() {
   // Only load from settings if PFC.config is empty (first open)
   // Do NOT reload here — it would wipe any unsaved preset changes
@@ -11043,22 +11156,21 @@ function renderProductFormBuilder() {
   });
 
   container.innerHTML = Object.entries(sections).map(([section, fields]) => `
-    <div style="grid-column:span 2;margin-top:12px">
-      <div style="font-size:11px;font-weight:800;color:var(--teal);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--border)">${section}</div>
-    </div>
+    <div class="pf-sec" data-sec="${escHtml(section)}">${escHtml(section)} <span class="pf-cnt"></span></div>
+    <div class="pf-grid" data-sec-grid="${escHtml(section)}">
     ${fields.map(f => {
       const cfg = PFC.config[f.id] || { visible: f.def, label: f.label };
-      return `<div data-field-id="${f.id}" style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg);border-radius:8px;border:1px solid var(--border)">
-        <label class="tog ${cfg.visible ? 'on' : ''}" onclick="pfToggleField(\'${f.id}\',this)" style="flex-shrink:0"></label>
-        <div style="flex:1;min-width:0">
-          <input value="${escHtml(cfg.label)}" onchange="pfRenameField(\'${f.id}\',this.value)"
-            style="width:100%;border:none;background:transparent;font-size:12.5px;font-weight:${cfg.visible?'600':'400'};color:${cfg.visible?'var(--text)':'var(--muted)'};outline:none;padding:0"
-            ${f.req ? 'readonly title="Required field — always shown"' : ''}>
-        </div>
-        ${f.req ? '<span style="font-size:10px;color:var(--teal);font-weight:700">REQ</span>' : ''}
+      return `<div class="pf-row" data-field-id="${f.id}" data-sec="${escHtml(section)}">
+        <label class="tog ${cfg.visible ? 'on' : ''}" onclick="pfToggleField(\'${f.id}\',this)" style="flex-shrink:0${f.req ? ';pointer-events:none;opacity:.6' : ''}"></label>
+        <input value="${escHtml(cfg.label)}" onchange="pfRenameField(\'${f.id}\',this.value)"
+          style="font-weight:${cfg.visible?'600':'400'};color:${cfg.visible?'var(--text)':'var(--muted)'}"
+          ${f.req ? 'readonly title="Required field — always shown"' : ''}>
+        ${f.req ? '<span class="pf-req"><i class="fas fa-lock" style="font-size:9px"></i> Required</span>' : ''}
       </div>`;
     }).join('')}
+    </div>
   `).join('');
+  pfFilterFields();
 
   _pfHighlightPreset(PFC.activePreset);
   renderDropdownEditor();
@@ -11087,9 +11199,11 @@ function pfToggleField(id, togEl) {
   if (input) { input.style.fontWeight = visible ? '600' : '400'; input.style.color = visible ? 'var(--text)' : 'var(--muted)'; }
   PFC.activePreset = null;
   _pfHighlightPreset(null);
+  _pfUpdateCounts();
 }
 
 function pfRenameField(id, newLabel) {
+  setTimeout(pfFilterFields, 0);
   if (!PFC.config[id]) PFC.config[id] = { visible: true, label: newLabel };
   PFC.config[id].label = newLabel;
 }
@@ -11112,6 +11226,7 @@ function applyProductFormPreset(preset) {
     if (inp) { inp.style.fontWeight = cfg.visible ? '600' : '400'; inp.style.color = cfg.visible ? 'var(--text)' : 'var(--muted)'; }
   });
   _pfHighlightPreset(preset);
+  _pfUpdateCounts();
   toast(`✅ ${preset === 'all' ? 'Show All' : preset.charAt(0).toUpperCase()+preset.slice(1)} preset applied — click Save to confirm`, 'info');
 }
 
@@ -11166,23 +11281,24 @@ function renderDropdownEditor() {
   const container = document.getElementById('pf-dropdown-editor');
   if (!sel || !container) return;
   const key = sel.value;
-  if (key === 'variety' || key === 'grade') { _renderVarGradeEditor(container); return; }
+  if (key === 'variety' || key === 'grade') { _renderVarGradeEditor(container); _pfRenderDropList(); return; }
   const options = PFC.dropdowns[key] || [];
   const fieldLabel = PF_FIELDS.find(f=>f.id===key)?.label || key;
   container.innerHTML = `
-    <div style="font-size:12px;font-weight:700;margin-bottom:8px">${escHtml(fieldLabel)} options:</div>
-    <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:10px">
-      ${options.map((opt,i) => `
-        <div style="display:flex;gap:6px;align-items:center">
-          <input value="${escHtml(opt)}" onchange="pfUpdateDropdownOption(\'${key}\',${i},this.value)"
-            style="flex:1;border:1px solid var(--border);border-radius:6px;padding:5px 9px;font-size:12.5px;background:var(--card)">
-          <button class="act-btn" style="color:#E53935" onclick="pfRemoveDropdownOption(\'${key}\',${i})"><i class="fas fa-times"></i></button>
-        </div>`).join('')}
+    <div style="font-size:13px;font-weight:700;margin-bottom:10px">${escHtml(fieldLabel)} options <span style="font-weight:500;color:var(--muted)">(${options.length})</span></div>
+    <div class="pf-chips">
+      ${options.length ? options.map((opt,i) => `
+        <span class="pf-chip">
+          <input value="${escHtml(opt)}" size="${_pfChipSize(opt)}" oninput="this.size=_pfChipSize(this.value)" onchange="pfUpdateDropdownOption(\'${key}\',${i},this.value)">
+          <button type="button" title="Remove" onclick="pfRemoveDropdownOption(\'${key}\',${i})"><i class="fas fa-times"></i></button>
+        </span>`).join('') : '<span class="pf-empty">No options yet — add the first one below.</span>'}
     </div>
-    <div style="display:flex;gap:6px">
-      <input id="pf-dd-new-val" placeholder="Add new option…" class="table-search" style="flex:1">
-      <button class="btn btn-primary" style="padding:5px 12px;font-size:12px" onclick="pfAddDropdownOption(\'${key}\')"><i class="fas fa-plus"></i> Add</button>
+    <div class="pf-add">
+      <input id="pf-dd-new-val" placeholder="Add an option…" class="table-search"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();pfAddDropdownOption(\'${key}\');}">
+      <button class="btn btn-primary" style="padding:5px 14px;font-size:12px" onclick="pfAddDropdownOption(\'${key}\')"><i class="fas fa-plus"></i> Add</button>
     </div>`;
+  _pfRenderDropList();
 }
 
 function _renderVarGradeEditor(container) {
@@ -19864,7 +19980,7 @@ function goToNewProductPage() {
   document.getElementById('pp-purchaserate').value = 0;
   document.getElementById('pp-salerate').value = 0;
   document.getElementById('pp-mrp').value = 0;
-  document.getElementById('pp-gst').value = '18';
+  { const _g = document.getElementById('pp-gst'); const _d = String(snDefaultGst()); _g.value = _d; if (_g.value !== _d) _g.value = '0'; }   // new product: Settings default GST, not a fixed 18
   document.getElementById('pp-taxtype').value = 'Intra-State (CGST+SGST)';
   document.getElementById('pp-openingstock').value = 0;
   document.getElementById('pp-reorderlevel').value = 0;
@@ -19928,7 +20044,7 @@ function editProductRich(id) {
   set('pp-color', p.color); set('pp-aroma', p.aroma); set('pp-shapesize', p.shape_size);
   set('pp-packingtype', p.packing_type || 'PP Bag'); set('pp-packingsize', p.packing_size);
   set('pp-purchaserate', p.purchase_rate || 0); set('pp-salerate', p.sale_rate || 0); set('pp-mrp', p.mrp || 0);
-  set('pp-gst', p.gst ?? 18); set('pp-taxtype', p.tax_type || 'Intra-State (CGST+SGST)');
+  set('pp-gst', p.gst ?? snDefaultGst()); set('pp-taxtype', p.tax_type || 'Intra-State (CGST+SGST)');
   set('pp-openingstock', p.opening_stock || 0); set('pp-reorderlevel', p.reorder_level || 0);
   set('pp-maxstock', p.max_stock || 0); set('pp-warehouse', p.default_warehouse || 'Main Warehouse');
   document.getElementById('pp-trackbatch').classList.toggle('on', !!parseInt(p.track_batch));
@@ -24674,9 +24790,16 @@ let snDeductionSeq = 1;
 let snAdditionSeq = 1;
 let snItemSeq = 1;
 
+// New sale row starts at the GST % chosen in Settings → Invoice Defaults (0 is a valid choice)
+function snGstOn() { return !(STATE.settings && STATE.settings.saleGstEnabled === false); }
+function snDefaultGst() {
+  if (!snGstOn()) return 0;                       // "Charge GST on Sales" = No
+  const g = parseFloat(STATE.settings && STATE.settings.defaultGST);
+  return isNaN(g) ? 0 : g;
+}
 function snEmptyItem() {
   return { id: snItemSeq++, product_id: '', description: '', variety_grade: '', batch_no: '', moisture_pct: null,
-    warehouse: 'Main Warehouse', qty: 0, unit: 'Kg', rate: 0, discount_pct: 0, gst_pct: 18, bags: 0,
+    warehouse: 'Main Warehouse', qty: 0, unit: 'Kg', rate: 0, discount_pct: 0, gst_pct: snDefaultGst(), bags: 0,
     kanta: { gross: 0, tare: 0, net: 0, dhalta: 0, billable: 0, slip: '' } };
 }
 
@@ -25062,7 +25185,7 @@ function snAvailableStock(productId) {
 function snCalcRow(it) {
   const qty  = parseFloat(it.qty)  || 0;
   const rate = parseFloat(it.rate) || 0;
-  const gst  = parseFloat(it.gst_pct) || 0;
+  const gst  = snGstOn() ? (parseFloat(it.gst_pct) || 0) : 0;
   // Discount is header-level (Trade/Cash Discount) not per-row
   const lineSubtotal = +(qty * rate).toFixed(2);
   const taxAmount    = +(lineSubtotal * gst / 100).toFixed(2);
@@ -25073,6 +25196,7 @@ function snCalcRow(it) {
 function renderSNItemsTable() {
   const tbody = document.getElementById('sn-items-tbody');
   if (!tbody) return;
+  document.getElementById('sn-items-table')?.classList.toggle('sn-nogst', !snGstOn());
   tbody.innerHTML = SN.items.map((it, idx) => {
     const c = snCalcRow(it);
     const prod = STATE.products.find(p => String(p.id) === String(it.product_id));
@@ -25146,7 +25270,8 @@ function onSNProductChange(id, productId) {
       it.description = p.name;
       const sessionRate = getSessionPrice(p, 'sale_rate');
       it.rate = sessionRate !== null ? sessionRate : (parseFloat(p.sale_rate || p.rate) || it.rate);
-      it.gst_pct = p.gst !== undefined ? p.gst : it.gst_pct;
+      // The product's own GST wins; only if it has none saved, fall back to the Settings default
+      it.gst_pct = !snGstOn() ? 0 : ((p.gst !== undefined && p.gst !== null && p.gst !== '') ? p.gst : snDefaultGst());
       it.variety_grade = p.variety || it.variety_grade;
     }
     _snLoadBatchesForProduct(productId); // async — re-renders once fetched
@@ -25293,9 +25418,10 @@ function calcSaleNewTotals() {
 
   const totalTax = subtotal > 0 ? +(itemsTax * (taxable / subtotal)).toFixed(2) : 0;
   const isInterstate = document.getElementById('sn-salestype').value !== 'Local Sales';
-  document.getElementById('sn-cgst-row').style.display = isInterstate ? 'none' : 'flex';
-  document.getElementById('sn-sgst-row').style.display = isInterstate ? 'none' : 'flex';
-  document.getElementById('sn-igst-row').style.display = isInterstate ? 'flex' : 'none';
+  const _gOn = snGstOn();
+  document.getElementById('sn-cgst-row').style.display = (!_gOn || isInterstate) ? 'none' : 'flex';
+  document.getElementById('sn-sgst-row').style.display = (!_gOn || isInterstate) ? 'none' : 'flex';
+  document.getElementById('sn-igst-row').style.display = (!_gOn || !isInterstate) ? 'none' : 'flex';
   const cgst = isInterstate ? 0 : +(totalTax/2).toFixed(2);
   const sgst = isInterstate ? 0 : +(totalTax/2).toFixed(2);
   const igst = isInterstate ? totalTax : 0;
@@ -25596,7 +25722,7 @@ async function saveSaleEntry(mode, btnEl) {
       product_id: it.product_id || null, description: it.description, variety_grade: it.variety_grade,
       batch_no: it.batch_no, moisture_pct: (it.moisture_pct === '' || it.moisture_pct === null || it.moisture_pct === undefined) ? null : parseFloat(it.moisture_pct),
       warehouse: it.warehouse, qty: parseFloat(it.qty)||0, unit: it.unit,
-      rate: parseFloat(it.rate)||0, discount_pct: parseFloat(it.discount_pct)||0, gst_pct: parseFloat(it.gst_pct)||0,
+      rate: parseFloat(it.rate)||0, discount_pct: parseFloat(it.discount_pct)||0, gst_pct: snGstOn() ? (parseFloat(it.gst_pct)||0) : 0,
       kanta_data: (it.kanta && it.kanta.billable > 0) ? JSON.stringify(it.kanta) : null,
       bags: parseInt(it.bags)||0,
     })),
@@ -30803,6 +30929,7 @@ document.addEventListener('click', e => closeAllDropdowns(e));
   STATE.settings.signature = s.company_sign    || '';
   STATE.settings.activeTemplate = s.active_template || '2';
   STATE.settings.defaultGST     = (s.default_gst !== undefined && s.default_gst !== null && s.default_gst !== '') ? parseInt(s.default_gst) : 18;
+  STATE.settings.saleGstEnabled = String(s.sale_gst_enabled ?? '1') !== '0';
   STATE.settings.dueDays        = parseInt(s.due_days) || 15;
   // Apply WA settings from PHP-rendered SERVER.wa (guaranteed accurate)
   if (SERVER.wa) {
@@ -31008,6 +31135,7 @@ async function loadAllData() {
       STATE.settings.signature = s.company_sign    || '';
       STATE.settings.activeTemplate = s.active_template || '2';
       STATE.settings.defaultGST     = (s.default_gst !== undefined && s.default_gst !== '') ? parseInt(s.default_gst) : 18;
+      STATE.settings.saleGstEnabled = String(s.sale_gst_enabled ?? '1') !== '0';
       STATE.settings.dueDays        = parseInt(s.due_days)||15;
       STATE.settings.defaultBank    = s.company_bank  || '';
       STATE.settings.defaultNotes   = s.default_notes || '';
@@ -31332,6 +31460,7 @@ function renderNotifications() {
 window.saveInvoiceDefaults = async function() {
   const payload = {
     default_gst:     document.getElementById('sd-gst')?.value ?? '0',
+    sale_gst_enabled: document.getElementById('sd-sale-gst')?.value ?? '1',
     due_days:        document.getElementById('sd-due')?.value     || '15',
     active_template: document.getElementById('sd-tpl')?.value     || '2',
     invoice_prefix:  document.getElementById('sd-prefix')?.value  || STATE.settings.prefix || 'OT-',
@@ -31344,6 +31473,7 @@ window.saveInvoiceDefaults = async function() {
   };
   // Also update STATE
   STATE.settings.defaultGST     = parseInt(payload.default_gst ?? '0');
+  STATE.settings.saleGstEnabled = String(payload.sale_gst_enabled) !== '0';
   STATE.settings.dueDays        = parseInt(payload.due_days);
   STATE.settings.activeTemplate = payload.active_template || STATE.settings.activeTemplate || '2';
   STATE.settings.activeTemplate = payload.active_template || STATE.settings.activeTemplate || '2';
@@ -31621,6 +31751,7 @@ function populateSettingsForm() {
     if (id==='sd-tpl')      e.value = String(s.activeTemplate||'2');
     if (id==='sd-currency') e.value = s.currency || '₹';
   });
+  { const _sg = document.getElementById('sd-sale-gst'); if (_sg) _sg.value = (s.saleGstEnabled === false) ? '0' : '1'; }
 }
 
 
