@@ -392,11 +392,12 @@ canvas { max-width: 100% !important; }
 .breadcrumb-link { color: var(--muted); cursor: pointer; font-weight: 600; }
 .breadcrumb-link:hover { color: var(--teal); text-decoration: underline; }
 .breadcrumb-sep { color: var(--muted2); font-weight: 400; margin: 0 7px; }
-.topbar-right { display: flex; align-items: center; gap: 12px; }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.tb-sep { width: 1px; height: 26px; background: var(--border); flex-shrink: 0; margin: 0 2px; }
 .search-bar {
   position: relative; display: flex; align-items: center;
-  background: var(--bg); border: 1.5px solid var(--border); border-radius: 8px;
-  padding: 7px 12px; gap: 8px; width: 360px;
+  background: var(--bg); border: 1.5px solid var(--border); border-radius: 10px;
+  padding: 0 12px; height: 38px; box-sizing: border-box; gap: 8px; width: 320px;
 }
 .search-bar i { color: var(--muted2); font-size: 13px; }
 .search-bar input { border: none; background: transparent; font-family: var(--font); font-size: 13px; width: 100%; outline: none; color: var(--text); }
@@ -430,7 +431,7 @@ canvas { max-width: 100% !important; }
 .sr-more-hint:hover { text-decoration: underline; }
 
 .topbar-btn {
-  width: 36px; height: 36px; border-radius: 8px;
+  width: 38px; height: 38px; border-radius: 10px;
   border: 1.5px solid var(--border); background: transparent;
   cursor: pointer; font-size: 14px; color: var(--muted); transition: .2s;
 }
@@ -535,7 +536,7 @@ canvas { max-width: 100% !important; }
 /* Dashboard Recent */
 /* WA queued pill in topbar */
 .wa-top{position:relative}
-.wa-top-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:20px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;border:1px solid;background:#eafaf0;color:#14683a;border-color:#6fd39a;white-space:nowrap}
+.wa-top-chip{display:inline-flex;align-items:center;gap:7px;height:38px;box-sizing:border-box;padding:0 13px;border-radius:10px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;border:1px solid;background:#eafaf0;color:#14683a;border-color:#6fd39a;white-space:nowrap}
 .wa-top-chip.warn{background:#fff4e0;color:#a65a00;border-color:#f2c26b}
 .wa-top-chip.bad{background:#ffe9e6;color:#b3261e;border-color:#f0a39b}
 .wa-top-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0}
@@ -552,10 +553,27 @@ canvas { max-width: 100% !important; }
 .wa-tm-act{margin-top:8px;border-top:1px solid var(--border);padding-top:10px;display:flex;justify-content:center}
 .wa-tm-btn{padding:7px 16px;border-radius:8px;border:1px solid var(--border);background:var(--bg);font-weight:700;font-size:12.5px;cursor:pointer;font-family:inherit;color:var(--text)}
 .wa-tm-btn.fix{background:#d93025;border-color:#d93025;color:#fff}
+.cl-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border-radius:12px;box-shadow:var(--shadow);padding:12px 16px;margin-bottom:18px}
+.cl-toolbar .cl-search{position:relative;display:flex;align-items:center;flex:0 1 320px;min-width:200px;width:auto}
+.cl-search i{position:absolute;left:12px;color:var(--muted2);font-size:13px;pointer-events:none}
+.cl-search input{width:100%;height:38px;box-sizing:border-box;padding:0 12px 0 34px;border:1.5px solid var(--border);border-radius:10px;background:var(--card);font-family:var(--font);font-size:13px;color:var(--text);outline:none;transition:.2s}
+.cl-search input:focus{border-color:var(--teal)}
+.cl-toolbar .cl-select{width:auto;flex:0 0 auto;height:38px;box-sizing:border-box;padding:0 12px;border:1.5px solid var(--border);border-radius:10px;background:var(--card);font-family:var(--font);font-size:13px;color:var(--text);min-width:130px;cursor:pointer}
+.cl-toggle{display:inline-flex;align-items:center;gap:9px;height:38px;box-sizing:border-box;padding:0 12px;border:1.5px solid var(--border);border-radius:10px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap}
+.cl-toggle input{position:absolute;opacity:0;width:0;height:0}
+.cl-sw{width:30px;height:17px;background:#cfd8d3;border-radius:10px;position:relative;transition:.2s;flex-shrink:0}
+.cl-sw:after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:.2s}
+.cl-toggle input:checked + .cl-sw{background:var(--teal)}
+.cl-toggle input:checked + .cl-sw:after{left:15px}
+.cl-toggle input:focus-visible + .cl-sw{box-shadow:0 0 0 3px rgba(0,137,123,.3)}
+.cl-badge{background:#F9A825;color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700}
+.cl-count{margin-left:auto;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.cl-add{height:38px;border-radius:10px;padding:0 18px}
+@media (max-width:640px){.cl-toolbar .cl-search{flex:1 1 100%}.cl-toolbar .cl-select{flex:1 1 auto}.cl-count{margin-left:0;order:9}.cl-add{flex:1 1 100%;justify-content:center}}
 .wa-queued-pill {
   display: inline-flex; align-items: center; gap: 5px;
   font-size: 12px; font-weight: 500;
-  padding: 5px 11px; border-radius: 99px;
+  height: 38px; box-sizing: border-box; padding: 0 13px; border-radius: 10px; font-weight: 700;
   background: #E8F5E9; color: #2E7D32;
   border: 1px solid #A5D6A7; cursor: pointer;
   white-space: nowrap; transition: background 0.15s;
@@ -1810,8 +1828,8 @@ select { cursor: pointer; }
 
 /* Notification bell button */
 .notif-bell-btn {
-  position: relative; width: 36px; height: 36px;
-  border: 1.5px solid var(--border); border-radius: 8px;
+  position: relative; width: 38px; height: 38px;
+  border: 1.5px solid var(--border); border-radius: 10px;
   background: transparent; cursor: pointer; font-size: 15px;
   color: var(--muted); display: flex; align-items: center; justify-content: center;
   transition: .2s;
@@ -1842,7 +1860,7 @@ select { cursor: pointer; }
 /* ── User chip (topbar) ── */
 .user-chip { display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border:none;border-radius:10px;background:transparent;cursor:pointer;transition:.18s;position:relative; }
 .user-chip:hover { background: #E0F2F1; }
-.user-chip-avatar { width:40px;height:40px;border-radius:50%;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;overflow:hidden; }
+.user-chip-avatar { width:36px;height:36px;border-radius:50%;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;overflow:hidden; }
 .user-chip-name { font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis; }
 .user-chip-chevron { font-size:10px;color:var(--muted);margin-left:2px;transition:.2s; }
 
@@ -2307,14 +2325,6 @@ const SERVER = {
           </button>
         <?php endif; ?>
       <?php endif; ?>
-      <?php if (($perms['menu.whatsapp'] ?? true) && (($user['plan'] ?? '') !== 'pro')): ?>
-      <div class="wa-top" id="waTop" style="display:none">
-        <button type="button" class="wa-top-chip" id="waTopChip" onclick="toggleWATopMenu(event)" aria-haspopup="true" aria-expanded="false" title="WhatsApp automation status">
-          <span class="wa-top-dot"></span><i class="fab fa-whatsapp"></i><span class="wa-top-lbl">WhatsApp</span><i class="fas fa-chevron-down wa-top-chev"></i>
-        </button>
-        <div class="wa-top-menu" id="waTopMenu" style="display:none"></div>
-      </div>
-      <?php endif; ?>
       <div class="search-bar">
         <i class="fas fa-search"></i>
         <input type="text" placeholder="Search invoices, sales, customers…" id="globalSearch" oninput="globalSearchFn(this.value)" onkeydown="if(event.key==='Enter') globalSearchGoAll(this.value)">
@@ -2323,10 +2333,20 @@ const SERVER = {
       </div>
       <button class="topbar-btn" id="topbar-newinvoice-btn" onclick="showPage('create',null)" title="New Invoice"><i class="fas fa-plus"></i></button>
       <button class="topbar-btn" id="topbar-newsale-btn" onclick="goToNewSale()" title="New Sale" style="display:none"><i class="fas fa-plus"></i></button>
-      <button class="wa-queued-pill" id="waQueuedPill" style="display:none" onclick="showPage('reminders',null)" title="WA reminders queued">
+      <span class="tb-sep" aria-hidden="true"></span>
+      <?php if (($perms['menu.whatsapp'] ?? true) && (($user['plan'] ?? '') !== 'pro')): ?>
+      <div class="wa-top" id="waTop" style="display:none">
+        <button type="button" class="wa-top-chip" id="waTopChip" onclick="toggleWATopMenu(event)" aria-haspopup="true" aria-expanded="false" title="WhatsApp automation status">
+          <span class="wa-top-dot"></span><i class="fab fa-whatsapp"></i><span class="wa-top-lbl">WhatsApp</span><i class="fas fa-chevron-down wa-top-chev"></i>
+        </button>
+        <div class="wa-top-menu" id="waTopMenu" style="display:none"></div>
+      </div>
+      <?php endif; ?>
+      <button class="wa-queued-pill" id="waQueuedPill" style="display:none" onclick="showPage('reminders',null)" title="WA reminders queued — click to open">
         <i class="fab fa-telegram"></i>
-        <span id="waQueuedCount">0</span> WA reminders queued
+        <span id="waQueuedCount">0</span> queued
       </button>
+      <span class="tb-sep" aria-hidden="true"></span>
       <?php if ($perms['action.approve_edits'] ?? in_array($userRole, ['owner','admin','super_admin'])): ?>
       <button id="ear-topbar-alert" onclick="showPage('dashboard',null)" style="display:none;align-items:center;gap:7px;padding:5px 12px;border-radius:20px;background:var(--amber);color:#fff;border:none;cursor:pointer;font-size:12px;font-weight:700;animation:earPulse 2s ease-in-out infinite">
         <i class="fas fa-shield-halved"></i>
@@ -3133,21 +3153,21 @@ const SERVER = {
 
     <!-- ─────────── CLIENTS ─────────── -->
     <div id="page-clients" class="page">
-      <div class="page-toolbar">
-        <input type="text" class="table-search" placeholder="Search clients…" oninput="filterClients(this.value)">
-        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap">
-          <input type="checkbox" id="show-inactive-toggle" onchange="renderClients()" style="cursor:pointer">
-          Show Inactive
-          <span id="inactive-count-badge" style="display:none;background:#F9A825;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700"></span>
-        </label>
-        <div style="flex:1"></div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <input type="text" id="client-search" placeholder="Search clients..." oninput="renderClients()" style="padding:7px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;min-width:160px">
-          <select id="client-tag-filter" onchange="renderClients()" style="padding:7px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;background:var(--bg)">
-            <option value="">All Tags</option>
-          </select>
+      <div class="cl-toolbar">
+        <div class="cl-search"><i class="fas fa-search"></i>
+          <input type="text" id="client-search" placeholder="Search clients…" oninput="renderClients()" autocomplete="off">
         </div>
-        <button class="btn btn-primary" onclick="openAddClientModal()"><i class="fas fa-plus"></i> Add Client</button>
+        <select id="client-tag-filter" class="cl-select" onchange="renderClients()">
+          <option value="">All Tags</option>
+        </select>
+        <label class="cl-toggle" title="Include inactive clients">
+          <input type="checkbox" id="show-inactive-toggle" onchange="renderClients()">
+          <span class="cl-sw"></span>
+          Show inactive
+          <span id="inactive-count-badge" class="cl-badge" style="display:none"></span>
+        </label>
+        <span class="cl-count" id="clients-count-info"></span>
+        <button class="btn btn-primary cl-add" onclick="openAddClientModal()"><i class="fas fa-plus"></i> Add Client</button>
       </div>
       <div class="clients-grid" id="clientsGrid"></div>
     </div>
@@ -17986,6 +18006,8 @@ function renderClients() {
     let tags = []; try { tags = JSON.parse(c.tags||'[]'); } catch(e){}
     return tags.includes(tagFilter);
   });
+  const _cc = document.getElementById('clients-count-info');
+  if (_cc) _cc.textContent = visibleClients.length + (visibleClients.length === 1 ? ' client' : ' clients');
   if (!visibleClients.length) {
     grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)">${
       inactiveCount && !showInactive ? `All clients are inactive. <span onclick="document.getElementById('show-inactive-toggle').checked=true;renderClients()" style="color:var(--teal);cursor:pointer;text-decoration:underline">Show inactive</span>` : 'No clients yet'
@@ -41000,7 +41022,7 @@ body:has(#page-create.active) .create-form { padding-bottom: 76px; }
   #gdr-topbar-badge-dates { display: none; }
   #gdr-topbar-badge-name { display: block; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px !important; }
   .wa-queued-pill, #ear-topbar-alert { font-size: 0; padding: 6px 8px; }
-  .wa-top-lbl, .wa-top-chev { display: none; }
+  .wa-top-lbl, .wa-top-chev, .tb-sep { display: none; }
   .wa-top-chip { padding: 7px 9px; }
   .wa-top-menu { position: fixed; right: 8px; left: 8px; width: auto; top: calc(var(--topbar-h) + 4px); }
   .wa-queued-pill > *, #ear-topbar-alert > * { font-size: 12px; }
