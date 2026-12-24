@@ -32553,7 +32553,15 @@ function buildWATplParams(tplName, inv, client, settings) {
   };
 
   const paramKeys = maps[tplName] || Object.keys(common);
-   return paramKeys.map(k => common[k] || '');
+  // Meta rejects empty params and params with line breaks / tabs / 4+ spaces
+  // (error 132012 "parameter format mismatch") — clean every value.
+  return paramKeys.map(k => {
+    const v = String(common[k] == null ? '' : common[k])
+      .replace(/[\r\n\t]+/g, ' ')
+      .replace(/ {4,}/g, '   ')
+      .trim();
+    return v || '-';
+  });
 }
   // - return paramKeys.map(k => String(common[k] || '')
   // - replace(/[\r\n\t]+/g, ' ')  // newlines/tabs → single space
@@ -32602,6 +32610,11 @@ async function sendWA(phone, message, tplName, inv, client) {
       lang:   wa['tpl_lang_' + tplKey] || 'en_US',
       params: inv ? buildWATplParams(tplKey, inv, client, STATE.settings) : [],
     } : null;
+    // Festival greeting: same image header as the bulk send (when one is configured)
+    if (tplOpts && tplKey === 'festival' && typeof festivalImageUrl === 'function') {
+      const _fi = festivalImageUrl();
+      if (_fi && /^https:\/\//i.test(_fi)) tplOpts.headerImage = _fi;
+    }
     return await sendWABusinessMsg(clean, message, token, pid, tplOpts);
   }
   // No API configured — only fall back to wa.me if explicitly allowed in settings
