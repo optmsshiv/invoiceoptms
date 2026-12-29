@@ -2091,6 +2091,7 @@ const SERVER = {
     <?php if ($perms['menu.clients'] ?? true): ?>
     <a class="nav-item" data-page="clients" onclick="showPage('clients',this)">
       <i class="fas fa-users"></i><span>Clients</span>
+      <span class="nav-badge" id="badge-clients" style="display:none">0</span>
     </a>
     <?php endif; ?>
     <?php if ($perms['menu.products'] ?? true): ?>
@@ -5846,11 +5847,8 @@ const SERVER = {
           <canvas id="fr-income-chart" height="230"></canvas>
         </div>
         <div class="pne-card">
-          <div class="pne-card-head">Cash Flow Summary</div>
-          <div class="pne-kv"><span>Total Collections</span><strong style="color:#00897B" id="fr-cf-collections">₹0.00</strong></div>
-          <div class="pne-kv"><span>Total Payments</span><strong style="color:#E53935" id="fr-cf-payments">₹0.00</strong></div>
-          <div class="pne-kv" style="border-top:1px dashed var(--border);margin-top:8px;padding-top:10px"><span>Net Cash Flow</span><strong id="fr-cf-net" style="font-size:15px">₹0.00</strong></div>
-          <div style="font-size:10.5px;color:var(--muted);margin-top:10px;line-height:1.5"><i class="fas fa-circle-info"></i> Opening/Closing balances need bank &amp; cash account tracking, not yet built — showing period cash movement only.</div>
+          <div class="pne-card-head">Expense Summary (₹)</div>
+          <canvas id="fr-expense-chart" height="220"></canvas>
         </div>
       </div>
 
@@ -5870,8 +5868,11 @@ const SERVER = {
           </table>
         </div>
         <div class="pne-card">
-          <div class="pne-card-head">Expense Summary (₹)</div>
-          <canvas id="fr-expense-chart" height="220"></canvas>
+          <div class="pne-card-head">Cash Flow Summary</div>
+          <div class="pne-kv"><span>Total Collections</span><strong style="color:#00897B" id="fr-cf-collections">₹0.00</strong></div>
+          <div class="pne-kv"><span>Total Payments</span><strong style="color:#E53935" id="fr-cf-payments">₹0.00</strong></div>
+          <div class="pne-kv" style="border-top:1px dashed var(--border);margin-top:8px;padding-top:10px"><span>Net Cash Flow</span><strong id="fr-cf-net" style="font-size:15px">₹0.00</strong></div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:10px;line-height:1.5"><i class="fas fa-circle-info"></i> Opening/Closing balances need bank &amp; cash account tracking, not yet built — showing period cash movement only.</div>
         </div>
       </div>
 
@@ -12523,7 +12524,7 @@ function updateDashStats() {
         + `<span style='color:#9E9E9E;font-weight:600;margin-left:4px'>(${_draftCount} draft${_draftCount>1?'s':''})</span>`;
     }
   }
-  if(e('s-clients')) e('s-clients').textContent = STATE.clients.length;
+  if(e('s-clients')) e('s-clients').textContent = activeClientCount();
 
   // ── Revenue card calculations ─────────────────────────────────
   // Gross Revenue = all invoices except Draft & Cancelled (total billed)
@@ -17984,7 +17985,20 @@ function _clientPayBehaviour(clientId) {
   return { score, label, color, bg, border, icon, avgDays, totalPaid: paidInvs.length, everLate };
 }
 
+// Active clients only (inactive = active 0 or status "inactive")
+function activeClientCount() {
+  return (STATE.clients || []).filter(c => parseInt(c.active) !== 0 && String(c.status || '').toLowerCase() !== 'inactive').length;
+}
+function updateClientsBadge() {
+  const b = document.getElementById('badge-clients');
+  if (!b) return;
+  const n = activeClientCount();
+  b.textContent = n;
+  b.style.display = n ? '' : 'none';
+}
+
 function renderClients() {
+  updateClientsBadge();
   const grid = document.getElementById('clientsGrid');
   if (!grid) return;
   const showInactive  = document.getElementById('show-inactive-toggle')?.checked || false;
@@ -24373,7 +24387,7 @@ function renderFRCharts(r) {
         { label: 'Expenses', data: r.trend.map(t => t.biz_expense||0), borderColor: '#E53935', backgroundColor: 'rgba(229,57,53,.08)', fill: false, tension: .35, borderDash: [4,3] },
       ],
     },
-    options: { plugins: { legend: { position: 'top', labels: { boxWidth: 10 } } }, scales: { y: { ticks: { callback: v => (v/1000)+'L' } } } },
+    options: { plugins: { legend: { position: 'top', labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + fmt_money(c.parsed.y) } } }, interaction: { mode: 'index', intersect: false }, scales: { y: { beginAtZero: true, ticks: { callback: v => { const a = Math.abs(v); return (a >= 1e7 ? +(v/1e7).toFixed(2) + ' Cr' : a >= 1e5 ? +(v/1e5).toFixed(2) + ' L' : a >= 1e3 ? +(v/1e3).toFixed(1) + 'K' : v); } } } } },
   });
 
   // Income distribution donut
@@ -24381,8 +24395,8 @@ function renderFRCharts(r) {
   if (frIncomeChart) frIncomeChart.destroy();
   frIncomeChart = new Chart(incCtx, {
     type: 'doughnut',
-    data: { labels: r.income_heads.map(h=>h.head), datasets: [{ data: r.income_heads.map(h=>h.amount), backgroundColor: ['#00897B','#1976D2','#6A4C93','#E65100','#2E7D32'] }] },
-    options: { plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } } }, cutout: '65%' },
+    data: { labels: r.income_heads.map(h=>h.head), datasets: [{ data: r.income_heads.map(h=>h.amount), backgroundColor: ['#00897B','#1976D2','#6A4C93','#E65100','#2E7D32','#F9A825','#C62828','#00ACC1','#8D6E63','#5C6BC0'] }] },
+    options: { plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } }, tooltip: { callbacks: { label: c => { const tot = c.dataset.data.reduce((s,x)=>s+(parseFloat(x)||0),0); return ' ' + c.label + ': ' + fmt_money(c.parsed) + (tot ? ' (' + (c.parsed/tot*100).toFixed(1) + '%)' : ''); } } } } , cutout: '65%' },
   });
 
   // Expense distribution donut
@@ -24390,8 +24404,8 @@ function renderFRCharts(r) {
   if (frExpenseChart) frExpenseChart.destroy();
   frExpenseChart = new Chart(expCtx, {
     type: 'doughnut',
-    data: { labels: r.expense_heads.map(h=>h.head), datasets: [{ data: r.expense_heads.map(h=>h.amount), backgroundColor: ['#2E7D32','#1976D2','#6A4C93','#C62828','#E65100'] }] },
-    options: { plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } } }, cutout: '65%' },
+    data: { labels: r.expense_heads.map(h=>h.head), datasets: [{ data: r.expense_heads.map(h=>h.amount), backgroundColor: ['#2E7D32','#1976D2','#6A4C93','#C62828','#E65100','#F9A825','#00ACC1','#8D6E63','#5C6BC0','#00897B'] }] },
+    options: { plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } }, tooltip: { callbacks: { label: c => { const tot = c.dataset.data.reduce((s,x)=>s+(parseFloat(x)||0),0); return ' ' + c.label + ': ' + fmt_money(c.parsed) + (tot ? ' (' + (c.parsed/tot*100).toFixed(1) + '%)' : ''); } } } } , cutout: '65%' },
   });
 }
 
@@ -31130,6 +31144,7 @@ async function loadAllData() {
     ]);
     STATE.invoices    = Array.isArray(inv.data)  ? inv.data.map(normalizeInvoice)  : [];
     STATE.clients     = Array.isArray(cls.data)  ? cls.data  : [];
+    if (typeof updateClientsBadge === 'function') updateClientsBadge();
     STATE.products    = Array.isArray(prd.data)  ? prd.data  : [];
     STATE.payments    = Array.isArray(pmt.data)  ? pmt.data  : [];
     STATE.creditNotes = Array.isArray(cn.data)   ? cn.data   : [];
@@ -32553,7 +32568,15 @@ function buildWATplParams(tplName, inv, client, settings) {
   };
 
   const paramKeys = maps[tplName] || Object.keys(common);
-   return paramKeys.map(k => common[k] || '');
+  // Meta rejects empty params and params with line breaks / tabs / 4+ spaces
+  // (error 132012 "parameter format mismatch") — clean every value.
+  return paramKeys.map(k => {
+    const v = String(common[k] == null ? '' : common[k])
+      .replace(/[\r\n\t]+/g, ' ')
+      .replace(/ {4,}/g, '   ')
+      .trim();
+    return v || '-';
+  });
 }
   // - return paramKeys.map(k => String(common[k] || '')
   // - replace(/[\r\n\t]+/g, ' ')  // newlines/tabs → single space
@@ -32584,7 +32607,9 @@ async function sendWA(phone, message, tplName, inv, client) {
     };
     const tplKey = TPL_KEY_MAP[tplName] || tplName;
     // Use approved template if name configured AND mode is template
-    const useTemplate = wa.msg_mode === 'template' && tplKey && wa['tpl_name_' + tplKey];
+    // Festival greetings always go as the approved template (like the bulk send) —
+    // a plain text outside the 24h window is accepted by Meta but never delivered.
+    const useTemplate = (wa.msg_mode === 'template' || tplKey === 'festival') && tplKey && wa['tpl_name_' + tplKey];
 
     // ── Fetch portal token BEFORE building params so portal_link is populated ──
     if (inv && inv.id) {
@@ -32602,6 +32627,11 @@ async function sendWA(phone, message, tplName, inv, client) {
       lang:   wa['tpl_lang_' + tplKey] || 'en_US',
       params: inv ? buildWATplParams(tplKey, inv, client, STATE.settings) : [],
     } : null;
+    // Festival greeting: same image header as the bulk send (when one is configured)
+    if (tplOpts && tplKey === 'festival' && typeof festivalImageUrl === 'function') {
+      const _fi = festivalImageUrl();
+      if (_fi && /^https:\/\//i.test(_fi)) tplOpts.headerImage = _fi;
+    }
     return await sendWABusinessMsg(clean, message, token, pid, tplOpts);
   }
   // No API configured — only fall back to wa.me if explicitly allowed in settings
@@ -39347,7 +39377,7 @@ function resendWALog(btn) {
   const clientObj = Object.keys(client).length ? client : { name: log.client, phone: phoneFromLog };
 
   sendWA(phone, log.msg || '', log.type, invObj, clientObj)
-    .then(() => { toast('✅ Message resent!', 'success'); renderWALog(); })
+    .then(() => { toast('✅ Accepted by WhatsApp — delivery may take a moment', 'success'); renderWALog(); })
     .catch(e  => toast('❌ Resend failed: ' + e.message, 'error'));
 }
 

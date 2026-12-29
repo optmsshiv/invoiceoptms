@@ -2091,6 +2091,7 @@ const SERVER = {
     <?php if ($perms['menu.clients'] ?? true): ?>
     <a class="nav-item" data-page="clients" onclick="showPage('clients',this)">
       <i class="fas fa-users"></i><span>Clients</span>
+      <span class="nav-badge" id="badge-clients" style="display:none">0</span>
     </a>
     <?php endif; ?>
     <?php if ($perms['menu.products'] ?? true): ?>
@@ -12523,7 +12524,7 @@ function updateDashStats() {
         + `<span style='color:#9E9E9E;font-weight:600;margin-left:4px'>(${_draftCount} draft${_draftCount>1?'s':''})</span>`;
     }
   }
-  if(e('s-clients')) e('s-clients').textContent = STATE.clients.length;
+  if(e('s-clients')) e('s-clients').textContent = activeClientCount();
 
   // ── Revenue card calculations ─────────────────────────────────
   // Gross Revenue = all invoices except Draft & Cancelled (total billed)
@@ -17984,7 +17985,20 @@ function _clientPayBehaviour(clientId) {
   return { score, label, color, bg, border, icon, avgDays, totalPaid: paidInvs.length, everLate };
 }
 
+// Active clients only (inactive = active 0 or status "inactive")
+function activeClientCount() {
+  return (STATE.clients || []).filter(c => parseInt(c.active) !== 0 && String(c.status || '').toLowerCase() !== 'inactive').length;
+}
+function updateClientsBadge() {
+  const b = document.getElementById('badge-clients');
+  if (!b) return;
+  const n = activeClientCount();
+  b.textContent = n;
+  b.style.display = n ? '' : 'none';
+}
+
 function renderClients() {
+  updateClientsBadge();
   const grid = document.getElementById('clientsGrid');
   if (!grid) return;
   const showInactive  = document.getElementById('show-inactive-toggle')?.checked || false;
@@ -31130,6 +31144,7 @@ async function loadAllData() {
     ]);
     STATE.invoices    = Array.isArray(inv.data)  ? inv.data.map(normalizeInvoice)  : [];
     STATE.clients     = Array.isArray(cls.data)  ? cls.data  : [];
+    if (typeof updateClientsBadge === 'function') updateClientsBadge();
     STATE.products    = Array.isArray(prd.data)  ? prd.data  : [];
     STATE.payments    = Array.isArray(pmt.data)  ? pmt.data  : [];
     STATE.creditNotes = Array.isArray(cn.data)   ? cn.data   : [];
@@ -32592,7 +32607,9 @@ async function sendWA(phone, message, tplName, inv, client) {
     };
     const tplKey = TPL_KEY_MAP[tplName] || tplName;
     // Use approved template if name configured AND mode is template
-    const useTemplate = wa.msg_mode === 'template' && tplKey && wa['tpl_name_' + tplKey];
+    // Festival greetings always go as the approved template (like the bulk send) —
+    // a plain text outside the 24h window is accepted by Meta but never delivered.
+    const useTemplate = (wa.msg_mode === 'template' || tplKey === 'festival') && tplKey && wa['tpl_name_' + tplKey];
 
     // ── Fetch portal token BEFORE building params so portal_link is populated ──
     if (inv && inv.id) {
@@ -39360,7 +39377,7 @@ function resendWALog(btn) {
   const clientObj = Object.keys(client).length ? client : { name: log.client, phone: phoneFromLog };
 
   sendWA(phone, log.msg || '', log.type, invObj, clientObj)
-    .then(() => { toast('✅ Message resent!', 'success'); renderWALog(); })
+    .then(() => { toast('✅ Accepted by WhatsApp — delivery may take a moment', 'success'); renderWALog(); })
     .catch(e  => toast('❌ Resend failed: ' + e.message, 'error'));
 }
 

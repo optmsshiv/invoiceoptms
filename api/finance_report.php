@@ -202,13 +202,34 @@ try {
   $purByDay = [];
   foreach ($trendPurStmt->fetchAll() as $r) $purByDay[$r['d']] = (float)$r['t'];
 
+  // Long ranges (e.g. "All Time" = 2000-01-01…today) would otherwise create thousands of
+  // empty daily points. Start at the first real transaction and group by month when > 120 days.
+  $firstDates = array_filter(array_merge(array_keys($salesByDay), array_keys($purByDay)));
+  $feStmt = $db->prepare("SELECT MIN(`date`) FROM expenses WHERE `date` BETWEEN ? AND ?");
+  $feStmt->execute([$dateFrom, $dateTo]);
+  if ($fe = $feStmt->fetchColumn()) $firstDates[] = $fe;
+  $trendFrom = $firstDates ? max($dateFrom, min($firstDates)) : $dateFrom;
+  $trendMonthly = ((strtotime($dateTo) - strtotime($trendFrom)) / 86400) > 120;
+
   $trend = [];
-  $cursor = strtotime($dateFrom);
-  while ($cursor <= strtotime($dateTo)) {
-    $d = date('Y-m-d', $cursor);
-    // Fetch daily expenses for the trend
-    $trend[] = ['date' => $d, 'income' => $salesByDay[$d] ?? 0, 'expense' => $purByDay[$d] ?? 0, 'biz_expense' => 0];
-    $cursor = strtotime('+1 day', $cursor);
+  if (!$trendMonthly) {
+    $cursor = strtotime($trendFrom);
+    while ($cursor <= strtotime($dateTo)) {
+      $d = date('Y-m-d', $cursor);
+      $trend[] = ['date' => $d, 'income' => $salesByDay[$d] ?? 0, 'expense' => $purByDay[$d] ?? 0, 'biz_expense' => 0];
+      $cursor = strtotime('+1 day', $cursor);
+    }
+  } else {
+    $cursor = strtotime(date('Y-m-01', strtotime($trendFrom)));
+    $buckets = [];
+    while ($cursor <= strtotime($dateTo)) {
+      $k = date('Y-m', $cursor);
+      $buckets[$k] = ['date' => $k . '-01', 'label' => date('M y', $cursor), 'income' => 0, 'expense' => 0, 'biz_expense' => 0];
+      $cursor = strtotime('+1 month', $cursor);
+    }
+    foreach ($salesByDay as $d => $v) { $k = substr($d, 0, 7); if (isset($buckets[$k])) $buckets[$k]['income'] += $v; }
+    foreach ($purByDay   as $d => $v) { $k = substr($d, 0, 7); if (isset($buckets[$k])) $buckets[$k]['expense'] += $v; }
+    $trend = array_values($buckets);
   }
 
   // Add business expenses to trend
@@ -216,8 +237,15 @@ try {
   $expTrendStmt->execute([$dateFrom, $dateTo]);
   $expByDay = [];
   foreach ($expTrendStmt->fetchAll() as $r) $expByDay[$r['d']] = (float)$r['t'];
-  foreach ($trend as &$t) $t['biz_expense'] = $expByDay[$t['date']] ?? 0;
-  unset($t);
+  if (!$trendMonthly) {
+    foreach ($trend as &$t) $t['biz_expense'] = $expByDay[$t['date']] ?? 0;
+    unset($t);
+  } else {
+    foreach ($expByDay as $d => $v) {
+      foreach ($trend as &$t) { if (substr($t['date'], 0, 7) === substr($d, 0, 7)) { $t['biz_expense'] += $v; break; } }
+      unset($t);
+    }
+  }
 
   // ── Income breakdown — only real source is Sales; no other-income
   // tracking exists in the system, so nothing else is fabricated here. ──
@@ -321,7 +349,7 @@ try {
 
   $paymentModesSales = modeBreakdownWithSplit($db, 'sales',
     "SELECT id, payment_method m, amount_received a FROM sales
-     WHERE sale_date BETWEEN ? AND ? AND payment_method != ''",
+     WHERE sale_date BETWEEN ? AND ? AND status != 'Cancelled' AND payment_method != ''" . $whWhereSales,
     [$dateFrom, $dateTo]);
 
   $paymentModesPurchases = modeBreakdownWithSplit($db, 'purchases',
@@ -423,7 +451,8 @@ try {
 
   $tradeSummary = [
     'sale_qty'        => (float)$tradeS['sale_qty'],
-    'sale_value'      => (float)$tradeS['sale_value'],
+    'sale_value'      => (float)$curSales['t'],          // invoice totals — same as the Total Sales card
+    'sale_item_value' => (float)$tradeS['sale_value'],
     'sale_gross_wt'   => $saleGross,
     'sale_tare_wt'    => $saleTare,
     'sale_net_wt'     => $saleNet,
@@ -534,7 +563,8 @@ try {
     'cash_flow' => [
       'total_collections' => (float)$curSales['r'],
       'total_payments' => (float)$curPur['p'],
-      'net_flow' => (float)$curSales['r'] - (float)$curPur['p'],
+      'total_expenses' => (float)$curExp,
+      'net_flow' => (float)$curSales['r'] - (float)$curPur['p'] - (float)$curExp,
     ],
     'trade_summary' => $tradeSummary,
     'bags_summary'  => $bagsSummary,
