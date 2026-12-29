@@ -5847,11 +5847,8 @@ const SERVER = {
           <canvas id="fr-income-chart" height="230"></canvas>
         </div>
         <div class="pne-card">
-          <div class="pne-card-head">Cash Flow Summary</div>
-          <div class="pne-kv"><span>Total Collections</span><strong style="color:#00897B" id="fr-cf-collections">₹0.00</strong></div>
-          <div class="pne-kv"><span>Total Payments</span><strong style="color:#E53935" id="fr-cf-payments">₹0.00</strong></div>
-          <div class="pne-kv" style="border-top:1px dashed var(--border);margin-top:8px;padding-top:10px"><span>Net Cash Flow</span><strong id="fr-cf-net" style="font-size:15px">₹0.00</strong></div>
-          <div style="font-size:10.5px;color:var(--muted);margin-top:10px;line-height:1.5"><i class="fas fa-circle-info"></i> Opening/Closing balances need bank &amp; cash account tracking, not yet built — showing period cash movement only.</div>
+          <div class="pne-card-head">Expense Summary (₹)</div>
+          <canvas id="fr-expense-chart" height="220"></canvas>
         </div>
       </div>
 
@@ -5871,8 +5868,12 @@ const SERVER = {
           </table>
         </div>
         <div class="pne-card">
-          <div class="pne-card-head">Expense Summary (₹)</div>
-          <canvas id="fr-expense-chart" height="220"></canvas>
+          <div class="pne-card-head">Cash Flow Summary</div>
+          <div class="pne-kv"><span>Total Collections</span><strong style="color:#00897B" id="fr-cf-collections">₹0.00</strong></div>
+          <div class="pne-kv"><span>Total Payments</span><strong style="color:#E53935" id="fr-cf-payments">₹0.00</strong></div>
+          <div class="pne-kv"><span>Business Expenses</span><strong style="color:#E53935" id="fr-cf-expenses">₹0.00</strong></div>
+          <div class="pne-kv" style="border-top:1px dashed var(--border);margin-top:8px;padding-top:10px"><span>Net Cash Flow</span><strong id="fr-cf-net" style="font-size:15px">₹0.00</strong></div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:10px;line-height:1.5"><i class="fas fa-circle-info"></i> Opening/Closing balances need bank &amp; cash account tracking, not yet built — showing period cash movement only.</div>
         </div>
       </div>
 
@@ -24185,6 +24186,7 @@ async function renderFinanceReport() {
     // Cash flow
     document.getElementById('fr-cf-collections').textContent = fmt_money(r.cash_flow.total_collections);
     document.getElementById('fr-cf-payments').textContent = fmt_money(r.cash_flow.total_payments);
+    const _cfe = document.getElementById('fr-cf-expenses'); if (_cfe) _cfe.textContent = fmt_money(r.cash_flow.total_expenses || 0);
     const netEl = document.getElementById('fr-cf-net');
     netEl.textContent = fmt_money(r.cash_flow.net_flow);
     netEl.style.color = r.cash_flow.net_flow >= 0 ? '#00897B' : '#E53935';
@@ -24380,14 +24382,14 @@ function renderFRCharts(r) {
   frTrendChart = new Chart(trendCtx, {
     type: 'line',
     data: {
-      labels: r.trend.map(t => fmt_date_disp(t.date).slice(0,5)),
+      labels: r.trend.map(t => t.label || fmt_date_disp(t.date).slice(0,5)),
       datasets: [
         { label: 'Income', data: r.trend.map(t => t.income), borderColor: '#00897B', backgroundColor: 'rgba(0,137,123,.1)', fill: true, tension: .35 },
         { label: 'Purchase', data: r.trend.map(t => t.expense), borderColor: '#7B1FA2', backgroundColor: 'rgba(123,31,162,.08)', fill: true, tension: .35 },
         { label: 'Expenses', data: r.trend.map(t => t.biz_expense||0), borderColor: '#E53935', backgroundColor: 'rgba(229,57,53,.08)', fill: false, tension: .35, borderDash: [4,3] },
       ],
     },
-    options: { plugins: { legend: { position: 'top', labels: { boxWidth: 10 } } }, scales: { y: { ticks: { callback: v => (v/1000)+'L' } } } },
+    options: { plugins: { legend: { position: 'top', labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + fmt_money(c.parsed.y) } } }, interaction: { mode: 'index', intersect: false }, scales: { y: { beginAtZero: true, ticks: { callback: v => { const a = Math.abs(v); return (a >= 1e7 ? +(v/1e7).toFixed(2) + ' Cr' : a >= 1e5 ? +(v/1e5).toFixed(2) + ' L' : a >= 1e3 ? +(v/1e3).toFixed(1) + 'K' : v); } } } } },
   });
 
   // Income distribution donut
@@ -24395,8 +24397,8 @@ function renderFRCharts(r) {
   if (frIncomeChart) frIncomeChart.destroy();
   frIncomeChart = new Chart(incCtx, {
     type: 'doughnut',
-    data: { labels: r.income_heads.map(h=>h.head), datasets: [{ data: r.income_heads.map(h=>h.amount), backgroundColor: ['#00897B','#1976D2','#6A4C93','#E65100','#2E7D32'] }] },
-    options: { plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } } }, cutout: '65%' },
+    data: { labels: r.income_heads.map(h=>h.head), datasets: [{ data: r.income_heads.map(h=>h.amount), backgroundColor: ['#00897B','#1976D2','#6A4C93','#E65100','#2E7D32','#F9A825','#C62828','#00ACC1','#8D6E63','#5C6BC0'] }] },
+    options: { plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } }, tooltip: { callbacks: { label: c => { const tot = c.dataset.data.reduce((s,x)=>s+(parseFloat(x)||0),0); return ' ' + c.label + ': ' + fmt_money(c.parsed) + (tot ? ' (' + (c.parsed/tot*100).toFixed(1) + '%)' : ''); } } } } , cutout: '65%' },
   });
 
   // Expense distribution donut
@@ -24404,8 +24406,8 @@ function renderFRCharts(r) {
   if (frExpenseChart) frExpenseChart.destroy();
   frExpenseChart = new Chart(expCtx, {
     type: 'doughnut',
-    data: { labels: r.expense_heads.map(h=>h.head), datasets: [{ data: r.expense_heads.map(h=>h.amount), backgroundColor: ['#2E7D32','#1976D2','#6A4C93','#C62828','#E65100'] }] },
-    options: { plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } } }, cutout: '65%' },
+    data: { labels: r.expense_heads.map(h=>h.head), datasets: [{ data: r.expense_heads.map(h=>h.amount), backgroundColor: ['#2E7D32','#1976D2','#6A4C93','#C62828','#E65100','#F9A825','#00ACC1','#8D6E63','#5C6BC0','#00897B'] }] },
+    options: { plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } }, tooltip: { callbacks: { label: c => { const tot = c.dataset.data.reduce((s,x)=>s+(parseFloat(x)||0),0); return ' ' + c.label + ': ' + fmt_money(c.parsed) + (tot ? ' (' + (c.parsed/tot*100).toFixed(1) + '%)' : ''); } } } } , cutout: '65%' },
   });
 }
 
