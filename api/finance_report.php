@@ -268,7 +268,14 @@ try {
     ['head' => 'Packing Expense',   'amount' => (float)$exp['packing_amt']],
     ['head' => 'Other Expenses',    'amount' => (float)$exp['other_amt']],
   ];
+  // GST / discounts: whatever turns subtotal + charges into the bill total, so the
+  // purchase heads add up to the same figure as the Total Purchase card.
+  $purHeadSum = array_sum(array_column($expenseHeads, 'amount'));
+  $taxAdj = round((float)$curPur['t'] - $purHeadSum, 2);
+  if ($taxAdj > 0.5) $expenseHeads[] = ['head' => 'GST / Tax & Adjustments', 'amount' => $taxAdj];
   $expenseHeads = array_values(array_filter($expenseHeads, fn($e) => $e['amount'] > 0));
+  foreach ($expenseHeads as &$eh) $eh['group'] = 'purchase';
+  unset($eh);
 
   // ── Payment mode summaries — kept SEPARATE by nature of money flow.
   // Previously these were merged into one map, which silently added
@@ -556,7 +563,9 @@ try {
     'stats' => $stats,
     'trend' => $trend,
     'income_heads' => $incomeHeads,
-    'expense_heads' => $expenseHeads,
+    'expense_heads' => array_merge($expenseHeads, array_map(
+        fn($c) => ['head' => trim((string)$c['category']) !== '' ? $c['category'] : 'Uncategorised', 'amount' => (float)$c['total'], 'group' => 'business'],
+        array_values(array_filter($expByCategory, fn($c) => (float)$c['total'] > 0)))),
     'payment_modes_sales'     => $paymentModesSales,
     'payment_modes_purchases' => $paymentModesPurchases,
     'payment_modes_expenses'  => $paymentModesExpenses,

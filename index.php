@@ -535,6 +535,20 @@ canvas { max-width: 100% !important; }
 
 /* Dashboard Recent */
 /* WA queued pill in topbar */
+.fr-seg{display:inline-flex;background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:2px}
+.fr-seg button{border:0;background:transparent;font-family:inherit;font-size:11px;font-weight:700;color:var(--muted);padding:4px 10px;border-radius:7px;cursor:pointer}
+.fr-seg button.on{background:var(--card,#fff);color:var(--teal);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.fr-eh{display:flex;flex-direction:column}
+.fr-eh-row{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
+.fr-eh-dot{width:10px;height:10px;border-radius:50%}
+.fr-eh-name{font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fr-eh-tag{font-size:9.5px;font-weight:700;padding:1px 7px;border-radius:8px;background:var(--bg);color:var(--muted);letter-spacing:.3px}
+.fr-eh-bar{height:5px;border-radius:4px;background:var(--bg);margin-top:6px;overflow:hidden}
+.fr-eh-bar i{display:block;height:100%;border-radius:4px}
+.fr-eh-amt{text-align:right;font-size:12.5px;font-weight:800;line-height:1.25}
+.fr-eh-amt small{display:block;font-size:10.5px;font-weight:600;color:var(--muted)}
+.fr-eh-total{display:flex;justify-content:space-between;align-items:center;padding:12px 0 2px;font-weight:800;font-size:13px}
+.fr-eh-empty{text-align:center;color:var(--muted);font-size:12.5px;padding:26px 8px}
 .wa-top{position:relative}
 .wa-top-chip{display:inline-flex;align-items:center;gap:7px;height:38px;box-sizing:border-box;padding:0 13px;border-radius:10px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;border:1px solid;background:#eafaf0;color:#14683a;border-color:#6fd39a;white-space:nowrap}
 .wa-top-chip.warn{background:#fff4e0;color:#a65a00;border-color:#f2c26b}
@@ -549,7 +563,8 @@ canvas { max-width: 100% !important; }
 .wa-tm-sub{font-size:11.5px;color:var(--muted);margin:4px 0 8px}
 .wa-tm-it{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:7px 0;border-top:1px solid var(--border)}
 .wa-tm-sw{font-size:10.5px;font-weight:800;letter-spacing:.4px;padding:3px 10px;border-radius:12px;min-width:26px;text-align:center}
-.wa-tm-sw.on{background:#d6f3e2;color:#14683a}.wa-tm-sw.off{background:#ffe3e0;color:#b3261e}
+.wa-tm-sw{border:0;cursor:pointer;font-family:inherit;transition:.15s}.wa-tm-sw:hover{filter:brightness(.95);box-shadow:0 0 0 2px rgba(0,0,0,.08)}.wa-tm-sw.on{background:#d6f3e2;color:#14683a}.wa-tm-sw.off{background:#ffe3e0;color:#b3261e}
+.wa-tm-hint{font-size:10.5px;color:var(--muted);text-align:center;margin-top:8px}
 .wa-tm-act{margin-top:8px;border-top:1px solid var(--border);padding-top:10px;display:flex;justify-content:center}
 .wa-tm-btn{padding:7px 16px;border-radius:8px;border:1px solid var(--border);background:var(--bg);font-weight:700;font-size:12.5px;cursor:pointer;font-family:inherit;color:var(--text)}
 .wa-tm-btn.fix{background:#d93025;border-color:#d93025;color:#fff}
@@ -5847,7 +5862,7 @@ const SERVER = {
           <canvas id="fr-income-chart" height="230"></canvas>
         </div>
         <div class="pne-card">
-          <div class="pne-card-head">Expense Summary (₹)</div>
+          <div class="pne-card-head">Expense Summary (₹) <span id="fr-exp-view-label" style="font-weight:600;font-size:11px;color:var(--muted);margin-left:6px"></span></div>
           <canvas id="fr-expense-chart" height="220"></canvas>
         </div>
       </div>
@@ -5861,11 +5876,15 @@ const SERVER = {
           </table>
         </div>
         <div class="pne-card">
-          <div class="pne-card-head">Top Expense Heads</div>
-          <table class="data-table" style="font-size:12px">
-            <thead><tr><th>#</th><th>Expense Head</th><th>Amount (₹)</th><th>%</th></tr></thead>
-            <tbody id="fr-expense-tbody"></tbody>
-          </table>
+          <div class="pne-card-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <span>Expense Heads</span>
+            <div class="fr-seg" id="fr-exp-seg" role="tablist">
+              <button type="button" class="on" data-v="all" onclick="setFRExpView('all')">All</button>
+              <button type="button" data-v="purchase" onclick="setFRExpView('purchase')">Purchases</button>
+              <button type="button" data-v="business" onclick="setFRExpView('business')">Business</button>
+            </div>
+          </div>
+          <div id="fr-expense-list"></div>
         </div>
         <div class="pne-card">
           <div class="pne-card-head">Cash Flow Summary</div>
@@ -24197,11 +24216,8 @@ async function renderFinanceReport() {
       <tr><td>${i+1}</td><td>${escHtml(h.head)}</td><td>${fmt_money(h.amount)}</td><td>${incTotal?((h.amount/incTotal)*100).toFixed(1):'0.0'}%</td></tr>`).join('')
       + `<tr style="font-weight:700"><td colspan="2">Total</td><td>${fmt_money(incTotal)}</td><td>100.0%</td></tr>`;
 
-    const expHeadTotal = r.expense_heads.reduce((s,h)=>s+h.amount, 0);
-    document.getElementById('fr-expense-tbody').innerHTML = (r.expense_heads.length ? r.expense_heads.map((h,i) => `
-      <tr><td>${i+1}</td><td>${escHtml(h.head)}</td><td>${fmt_money(h.amount)}</td><td>${expHeadTotal?((h.amount/expHeadTotal)*100).toFixed(1):'0.0'}%</td></tr>`).join('')
-      : `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:16px">No purchases in this period</td></tr>`)
-      + (expHeadTotal ? `<tr style="font-weight:700"><td colspan="2">Total</td><td>${fmt_money(expHeadTotal)}</td><td>100.0%</td></tr>` : '');
+    window._FR_LAST = r;
+    renderFRExpenseHeads(r);
 
     // Payment mode summaries — Sales, Purchases, and Expenses are kept
     // fully separate now (previously merged into one confusing total that
@@ -24400,14 +24416,70 @@ function renderFRCharts(r) {
     data: { labels: r.income_heads.map(h=>h.head), datasets: [{ data: r.income_heads.map(h=>h.amount), backgroundColor: ['#00897B','#1976D2','#6A4C93','#E65100','#2E7D32','#F9A825','#C62828','#00ACC1','#8D6E63','#5C6BC0'] }] },
     options: { plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } }, tooltip: { callbacks: { label: c => { const tot = c.dataset.data.reduce((s,x)=>s+(parseFloat(x)||0),0); return ' ' + c.label + ': ' + fmt_money(c.parsed) + (tot ? ' (' + (c.parsed/tot*100).toFixed(1) + '%)' : ''); } } } } , cutout: '65%' },
   });
+}
 
-  // Expense distribution donut
-  const expCtx = document.getElementById('fr-expense-chart');
+// ── Expense Heads (list + donut), filterable: All / Purchases / Business ──
+let FR_EXP_VIEW = 'all';
+const FR_EXP_COLORS = ['#2E7D32','#1976D2','#6A4C93','#C62828','#E65100','#F9A825','#00ACC1','#8D6E63','#5C6BC0','#00897B','#AD1457','#546E7A'];
+function setFRExpView(v) {
+  FR_EXP_VIEW = v;
+  document.querySelectorAll('#fr-exp-seg button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (window._FR_LAST) renderFRExpenseHeads(window._FR_LAST);
+}
+function renderFRExpenseHeads(r) {
+  const listEl = document.getElementById('fr-expense-list');
+  if (!listEl) return;
+  const all = (r.expense_heads || []).filter(h => (parseFloat(h.amount) || 0) > 0);
+  const heads = all.filter(h => FR_EXP_VIEW === 'all' || h.group === FR_EXP_VIEW)
+                   .sort((a, b) => b.amount - a.amount);
+  const total = heads.reduce((s, h) => s + (parseFloat(h.amount) || 0), 0);
+  const names = { all: 'All expenses', purchase: 'Purchases', business: 'Business expenses' };
+  const lbl = document.getElementById('fr-exp-view-label');
+  if (lbl) lbl.textContent = '· ' + names[FR_EXP_VIEW];
+
+  if (!heads.length) {
+    listEl.innerHTML = `<div class="fr-eh-empty"><i class="fas fa-receipt" style="font-size:22px;opacity:.4;display:block;margin-bottom:8px"></i>${
+      FR_EXP_VIEW === 'business' ? 'No business expenses in this period' : FR_EXP_VIEW === 'purchase' ? 'No purchases in this period' : 'No expenses in this period'}</div>`;
+  } else {
+    listEl.innerHTML = '<div class="fr-eh">' + heads.map((h, i) => {
+      const pct = total ? (h.amount / total * 100) : 0;
+      const c = FR_EXP_COLORS[i % FR_EXP_COLORS.length];
+      return `<div class="fr-eh-row">
+        <span class="fr-eh-dot" style="background:${c}"></span>
+        <div><div class="fr-eh-name">${escHtml(h.head)}${FR_EXP_VIEW === 'all' ? `<span class="fr-eh-tag">${h.group === 'business' ? 'BUSINESS' : 'PURCHASE'}</span>` : ''}</div>
+          <div class="fr-eh-bar"><i style="width:${pct.toFixed(1)}%;background:${c}"></i></div></div>
+        <div class="fr-eh-amt">${fmt_money(h.amount)}<small>${pct.toFixed(1)}%</small></div>
+      </div>`;
+    }).join('') + `<div class="fr-eh-total"><span>Total</span><span>${fmt_money(total)}</span></div></div>`;
+  }
+
+  // Donut — colours match the list, total sits in the centre
+  if (!window.Chart) return;
+  const cv = document.getElementById('fr-expense-chart');
+  if (!cv) return;
   if (frExpenseChart) frExpenseChart.destroy();
-  frExpenseChart = new Chart(expCtx, {
+  frExpenseChart = new Chart(cv, {
     type: 'doughnut',
-    data: { labels: r.expense_heads.map(h=>h.head), datasets: [{ data: r.expense_heads.map(h=>h.amount), backgroundColor: ['#2E7D32','#1976D2','#6A4C93','#C62828','#E65100','#F9A825','#00ACC1','#8D6E63','#5C6BC0','#00897B'] }] },
-    options: { plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } }, tooltip: { callbacks: { label: c => { const tot = c.dataset.data.reduce((s,x)=>s+(parseFloat(x)||0),0); return ' ' + c.label + ': ' + fmt_money(c.parsed) + (tot ? ' (' + (c.parsed/tot*100).toFixed(1) + '%)' : ''); } } } } , cutout: '65%' },
+    data: { labels: heads.map(h => h.head), datasets: [{ data: heads.map(h => h.amount), backgroundColor: heads.map((h, i) => FR_EXP_COLORS[i % FR_EXP_COLORS.length]), borderWidth: 2, borderColor: '#fff' }] },
+    options: {
+      cutout: '70%',
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + fmt_money(c.parsed) + (total ? ' (' + (c.parsed / total * 100).toFixed(1) + '%)' : '') } },
+      },
+    },
+    plugins: [{
+      id: 'frCenter',
+      afterDraw(ch) {
+        const { ctx, chartArea: a } = ch;
+        if (!a) return;
+        const x = (a.left + a.right) / 2, y = (a.top + a.bottom) / 2;
+        ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#8a9a92'; ctx.font = '600 11px sans-serif'; ctx.fillText('Total', x, y - 11);
+        ctx.fillStyle = '#10261d'; ctx.font = '800 15px sans-serif'; ctx.fillText(fmt_money(total), x, y + 8);
+        ctx.restore();
+      },
+    }],
   });
 }
 
@@ -30698,12 +30770,12 @@ function renderWATopChip() {
   const wa = (STATE.settings && STATE.settings.wa) || {};
   const hasAPI = !!(wa.token && wa.pid);
   const list = [
-    ['New Invoice',   wa.auto_inv==='1'],
-    ['Receipt',       wa.auto_paid!=='0'],
-    ['Partial',       wa.auto_partial!=='0'],
-    ['Due Reminder',  wa.auto_remind!=='0'],
-    ['Overdue Alert', wa.auto_overdue!=='0'],
-    ['Follow-up',     wa.auto_followup==='1'],
+    ['New Invoice',   wa.auto_inv==='1',      'wa_auto_inv'],
+    ['Receipt',       wa.auto_paid!=='0',     'wa_auto_paid'],
+    ['Partial',       wa.auto_partial!=='0',  'wa_auto_partial'],
+    ['Due Reminder',  wa.auto_remind!=='0',   'wa_auto_remind'],
+    ['Overdue Alert', wa.auto_overdue!=='0',  'wa_auto_overdue'],
+    ['Follow-up',     wa.auto_followup==='1', 'wa_auto_followup'],
   ];
   const on = list.filter(x => x[1]).length;
   const state = !hasAPI ? 'bad' : (on === 0 ? 'warn' : 'ok');
@@ -30716,9 +30788,29 @@ function renderWATopChip() {
   menu.innerHTML =
     `<div class="wa-tm-h"><b>WhatsApp</b><span class="wa-tm-st ${stCls}">${stTxt}</span></div>` +
     `<div class="wa-tm-sub">${hasAPI ? mode + ' · ' + on + '/6 active' : 'API token / phone ID missing — messages are not sent automatically'}</div>` +
-    list.map(x => `<div class="wa-tm-it"><span>${x[0]}</span><span class="wa-tm-sw ${x[1]?'on':'off'}">${x[1]?'ON':'OFF'}</span></div>`).join('') +
+    list.map(x => `<div class="wa-tm-it"><span>${x[0]}</span><button type="button" class="wa-tm-sw ${x[1]?'on':'off'}" onclick="toggleWATopAuto('${x[2]}')" title="Click to turn ${x[1]?'OFF':'ON'}">${x[1]?'ON':'OFF'}</button></div>`).join('') +
+    `<div class="wa-tm-hint">Click ON / OFF to change</div>` +
     `<div class="wa-tm-act"><button type="button" class="wa-tm-btn${hasAPI?'':' fix'}" onclick="closeWATopMenu();showPage('whatsapp',null)">${hasAPI ? '<i class="fas fa-cog"></i> Manage' : 'Fix connection'}</button></div>`;
   box.style.display = '';
+}
+// Flip one automation straight from the top-bar dropdown (same keys the Settings toggles use)
+async function toggleWATopAuto(key) {
+  if (!STATE.settings.wa) STATE.settings.wa = {};
+  const k = key.replace('wa_', '');
+  const w = STATE.settings.wa;
+  const wasOn = (k === 'auto_inv' || k === 'auto_followup') ? w[k] === '1' : w[k] !== '0';
+  const val = wasOn ? '0' : '1';
+  const syncSettingsToggle = on => {
+    document.querySelectorAll('.tog[onclick*="\'' + key + '\'"]').forEach(el => el.classList.toggle('on', on));
+  };
+  w[k] = val; syncSettingsToggle(val === '1'); renderWATopChip();
+  try {
+    const res = await api('api/settings.php', 'POST', { [key]: val });
+    if (res && res.success === false) throw new Error(res.error || 'Save failed');
+  } catch (e) {
+    w[k] = wasOn ? '1' : '0'; syncSettingsToggle(wasOn); renderWATopChip();
+    toast('❌ Could not save: ' + e.message, 'error');
+  }
 }
 function closeWATopMenu() {
   const m = document.getElementById('waTopMenu'), c = document.getElementById('waTopChip');
